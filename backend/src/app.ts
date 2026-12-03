@@ -11,6 +11,7 @@ import { webhookRoutes } from "./checkout/webhook.js";
 import type { Db } from "./db/client.js";
 import type { Env } from "./env.js";
 import { subscriptionRoutes } from "./subscriptions/routes.js";
+import { orderLookupRoutes } from "./orders/lookup.js";
 
 export interface AppDeps {
   db: Db;
@@ -38,6 +39,7 @@ export async function buildApp({ db, env, auth, gateway, stripe }: AppDeps) {
   await app.register(webhookRoutes(db, stripe, env.STRIPE_WEBHOOK_SECRET));
   await app.register(subscriptionRoutes(db, env, auth, gateway));
   await app.register(adminRoutes(db, auth, gateway));
+  await app.register(orderLookupRoutes(db));
 
   return app;
 }
