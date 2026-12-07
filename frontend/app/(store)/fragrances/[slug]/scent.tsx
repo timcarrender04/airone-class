@@ -2,7 +2,7 @@
 
 import { Accordion } from "@heroui/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Bottle } from "../../_parts/bottle";
 import {
   BULK_MIN_ITEMS,
@@ -120,7 +120,12 @@ export function ScentPage({ scent }: { scent: DraftScent }) {
               <div className="hidden md:block" />
             )}
             <div className="order-first flex justify-center md:order-none">
-              <Bottle scent={scent} height={380} dark />
+              <div className="lab-frame relative w-[min(280px,70vw)]" style={{ "--scent-tone": scent.tone } as CSSProperties}>
+                <div aria-hidden className="lab-scent-wash" />
+                <div className="relative aspect-[2/3] w-full">
+                  <Bottle scent={scent} fill />
+                </div>
+              </div>
             </div>
             {scent.pyramid ? (
               <NoteColumn

@@ -3,6 +3,7 @@
 import { toast } from "@heroui/react";
 import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { Bottle } from "./bottle";
 import {
   PRICE_CENTS,
@@ -32,7 +33,7 @@ export function Label({ scent, size, cadence }: { scent: DraftScent; size?: Size
   );
 }
 
-/** Bottle photo on the lab's pale ground, with the label pinned to the corner. */
+/** Shared bottle on a wash of this scent's notes. The size tag turns up on hover. */
 export function BottleFrame({
   scent,
   size,
@@ -46,16 +47,23 @@ export function BottleFrame({
   label?: boolean;
   ratio?: string;
 }) {
+  const notes = scent.notes.split("·").map((note) => note.trim()).filter(Boolean);
   return (
-    <div className={`relative ${ratio} overflow-hidden`} style={{ background: "#ebeae5" }}>
-      <div className="absolute inset-[6%] transition-transform duration-700 ease-out group-hover:scale-[1.03]">
-        <div className="relative flex h-full w-full items-end justify-center">
-          <Bottle scent={scent} fill height={260} />
+    <div className={`lab-frame relative ${ratio} overflow-hidden`} style={{ "--scent-tone": scent.tone } as CSSProperties}>
+      <div aria-hidden className="lab-scent-wash" />
+      <div aria-hidden className="lab-scent-notes lab-title">
+        {notes.map((note) => (
+          <span key={note}>{note}</span>
+        ))}
+      </div>
+      <div className="absolute inset-[8%_6%_4%] z-[1] flex items-end justify-center motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out group-hover:scale-[1.03]">
+        {/* 2:3 matches the shared cutout, so the name lands on the printed oval. */}
+        <div className="relative h-full max-w-full" style={{ aspectRatio: "2 / 3" }}>
+          <Bottle scent={scent} fill />
         </div>
       </div>
       {label && (
-        // The bottle photos carry their own label, so ours is revealed on hover, like a tag turned over.
-        <div className="absolute bottom-3 left-3 hidden translate-y-1 opacity-0 transition duration-300 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 sm:block">
+        <div className="absolute bottom-3 left-3 z-[2] hidden translate-y-1 opacity-0 transition duration-300 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 sm:block">
           <Label scent={scent} size={size} cadence={cadence} />
         </div>
       )}
