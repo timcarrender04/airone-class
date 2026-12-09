@@ -14,7 +14,7 @@ const schema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional().transform((v) => v || undefined),
   OWNER_EMAIL: z.string().email().optional(),
   OWNER_PASSWORD: z.string().min(8).optional(),
-  /** Project-note sender. Customer order mail uses ORDER_FROM_EMAIL, not this address. */
+  /** From address for order mail when ORDER_FROM_EMAIL is unset. */
   BREVO_FROM_EMAIL: z
     .string()
     .optional()

@@ -67,15 +67,15 @@ export async function deliverPendingEmails(
   opts: { storefrontUrl: string; log?: FastifyBaseLogger },
 ) {
   const cutoff = new Date(Date.now() - CLAIM_MS);
-  const waiting = and(isNull(outboundEmails.sentAt), or(isNull(outboundEmails.claimedAt), lt(outboundEmails.claimedAt, cutoff)));
+  const waiting = () => and(isNull(outboundEmails.sentAt), or(isNull(outboundEmails.claimedAt), lt(outboundEmails.claimedAt, cutoff)));
   for (;;) {
-    const [next] = await db.select({ id: outboundEmails.id }).from(outboundEmails).where(waiting).limit(1);
+    const [next] = await db.select({ id: outboundEmails.id }).from(outboundEmails).where(waiting()).limit(1);
     if (!next) return;
 
     const [claimed] = await db
       .update(outboundEmails)
       .set({ claimedAt: new Date() })
-      .where(and(eq(outboundEmails.id, next.id), waiting))
+      .where(and(eq(outboundEmails.id, next.id), waiting()))
       .returning();
     if (!claimed) continue;
 

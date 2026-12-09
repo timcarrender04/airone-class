@@ -18,8 +18,8 @@ const mailer = mailerFromEnv(env);
 
 const app = await buildApp({ db, env, auth, gateway, stripe, mailer });
 if (!gateway) app.log.warn("STRIPE_SECRET_KEY is not set: POST /checkout will answer 503");
-if (!env.ORDER_FROM_EMAIL || !env.BREVO_SMTP_USER || !env.BREVO_SMTP_API_KEY) {
-  app.log.warn("Order email is not configured; messages stay queued until ORDER_FROM_EMAIL and Brevo SMTP are set");
+if ((!env.ORDER_FROM_EMAIL && !env.BREVO_FROM_EMAIL) || !env.BREVO_SMTP_USER || !env.BREVO_SMTP_API_KEY) {
+  app.log.warn("Order email is not configured; messages stay queued until a from address and Brevo SMTP are set");
 }
 
 const sweep = setInterval(() => {

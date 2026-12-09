@@ -128,8 +128,7 @@ export function renderOrderEmail(input: OrderEmailInput): { subject: string; tex
     <tr>
       <td align="center" style="padding:40px 16px 48px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;border-collapse:collapse;">
-          <tr><td align="center" style="font-family:Georgia,'Times New Roman',serif;font-size:42px;line-height:1;color:#b8935a;">É</td></tr>
-          <tr><td align="center" style="padding:14px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.32em;color:#14110d;">AIRONÉ</td></tr>
+          <tr><td align="center" style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.32em;color:#14110d;">AIRONÉ</td></tr>
           <tr><td align="center" style="padding:22px 0 0;"><div style="width:72px;height:1px;background:#b8935a;font-size:0;line-height:0;">&nbsp;</div></td></tr>
           <tr><td style="padding:28px 8px 0;font-family:Georgia,'Times New Roman',serif;font-size:32px;font-style:italic;line-height:1.2;color:#14110d;">${escapeHtml(title)}</td></tr>
           <tr><td style="padding:16px 8px 0;font-family:Inter,Arial,Helvetica,sans-serif;font-size:15px;font-weight:300;line-height:1.6;color:#6b6258;">${hello ? `Hello ${escapeHtml(hello)}, ` : ""}${escapeHtml(body)}</td></tr>

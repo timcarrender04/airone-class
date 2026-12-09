@@ -59,8 +59,9 @@ Coolify server; project "Airone", environments `dev` and `production`). Ids and 
 needed for `npm test`. Production Postgres is private to the Coolify server.
 
 Production: storefront `aironecollection.com` (`www` redirects), admin `admin.aironecollection.com`, API
-`api.aironecollection.com`. Cloudflare proxies all of them and reaches Coolify through a Cloudflare Tunnel, so
-TLS ends at Cloudflare and Coolify domains are entered as `http://`. Variables are set per app in Coolify (list
+`api.aironecollection.com` (Coolify apps `airone-storefront`, `airone-admin`, `airone-api`). Cloudflare proxies
+all of them with A records to the Coolify server's public IP (SSL mode Full); Coolify's Traefik holds the
+Let's Encrypt certificates, so Coolify domains are `https://`. Variables are set per app in Coolify (list
 at the end of `.env.example`). The storefront's `API_URL` and the admin's `NEXT_PUBLIC_API_URL` are **build**
 variables. In production the API refuses to start unless `API_URL`, `STOREFRONT_URL` and `ADMIN_URL` are https
 and not localhost. The image has no `tsx`: seed and Stripe sync run in the API container as

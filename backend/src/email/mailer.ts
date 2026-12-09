@@ -24,11 +24,11 @@ export function capturingMailer(sent: OutboundMessage[]): Mailer {
 }
 
 /**
- * Brevo SMTP only. Customer mail uses ORDER_FROM_EMAIL, never the project-note address.
+ * Brevo SMTP only. The from address is ORDER_FROM_EMAIL, or BREVO_FROM_EMAIL when that is unset.
  * Missing from-address or login leaves the message queued.
  */
 export function mailerFromEnv(env: Env): Mailer {
-  const fromEmail = env.ORDER_FROM_EMAIL;
+  const fromEmail = env.ORDER_FROM_EMAIL ?? env.BREVO_FROM_EMAIL;
   if (!fromEmail || !env.BREVO_SMTP_USER || !env.BREVO_SMTP_API_KEY) {
     return { async send() { return false; } };
   }
