@@ -8,7 +8,18 @@ loadEnvConfig(path.join(process.cwd(), ".."));
 
 const nextConfig: NextConfig = {
   // Public Cloudflare Tunnel hostname; without this the dev server blocks its HMR and asset requests.
-  allowedDevOrigins: ["airone.demodev.dev"],
+  allowedDevOrigins: ["airone.demodev.dev", "127.0.0.1"],
+  // Auth stays on the storefront origin. The browser sends the session cookie here,
+  // and Next forwards /api/auth/* to the API (API_URL).
+  async rewrites() {
+    // An unset Docker build arg arrives as an empty string, so `||`, not `??`.
+    const api = process.env.API_URL || "http://localhost:4000";
+    return [
+      { source: "/api/auth/:path*", destination: `${api}/api/auth/:path*` },
+      { source: "/api/account/:path*", destination: `${api}/account/:path*` },
+      { source: "/api/catalog", destination: `${api}/catalog` },
+    ];
+  },
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,

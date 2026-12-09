@@ -29,7 +29,7 @@ Credentials live only in the repository root `.env`. Never print them.
 | Variable | Use |
 | --- | --- |
 | `BREVO_SMTP_USER` | SMTP login |
-| `BREVO_API_KEY` | SMTP password. It starts with `xsmtpsib-`. It is not a REST API key. |
+| `BREVO_SMTP_API_KEY` | SMTP password. It starts with `xsmtpsib-`. It is not a REST API key. |
 | `BREVO_FROM_EMAIL` | Sender address |
 
 Do not call `https://api.brevo.com`. That route expects an `xkeysib-` key and returns `401 Key not found` for this one.
@@ -62,7 +62,7 @@ with smtplib.SMTP("smtp-relay.brevo.com", 587, timeout=30) as smtp:
     smtp.ehlo()
     smtp.starttls()
     smtp.ehlo()
-    smtp.login(env["BREVO_SMTP_USER"], env["BREVO_API_KEY"])
+    smtp.login(env["BREVO_SMTP_USER"], env["BREVO_SMTP_API_KEY"])
     smtp.send_message(msg)
 ```
 

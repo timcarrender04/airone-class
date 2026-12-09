@@ -12,11 +12,14 @@ CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
 # Aironé storefront. Next.js standalone server.
 FROM node:20-alpine AS build
 WORKDIR /app
-# NEXT_PUBLIC_* values are baked into the bundle at build time.
-# In Coolify, set them as build variables.
+# API_URL is where next.config.ts sends the /api/* rewrites. Next fixes rewrites at
+# build time, so it must be a build variable in Coolify; without it they go to localhost.
+# NEXT_PUBLIC_* values are baked into the bundle at build time too.
+ARG API_URL
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+ENV API_URL=$API_URL \
+    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 COPY package.json package-lock.json ./
 RUN npm ci

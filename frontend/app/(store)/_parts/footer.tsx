@@ -4,7 +4,7 @@ import { toast } from "@heroui/react";
 import Link from "next/link";
 import { INSTAGRAM_URL, NEWSLETTER } from "./catalog";
 import { Wordmark } from "./wordmark";
-import { FRAGRANCES } from "./links";
+import { FRAGRANCES, goHome, openHomeHash } from "./links";
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
@@ -13,15 +13,15 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "Our story", href: "/#about" },
       { label: "The System", href: "/#system" },
       { label: "Fragrances", href: FRAGRANCES },
-      { label: "Subscription", href: "/#subscription" },
+      { label: "Subscription", href: "/#oils" },
     ],
   },
   {
     title: "Client care",
     links: [
-      { label: "Order status", href: "/sign-in" },
-      { label: "Shipping", href: "/#subscription" },
-      { label: "Your account", href: "/sign-in" },
+      { label: "Order status", href: "/account" },
+      { label: "Shipping", href: "/#oils" },
+      { label: "Your account", href: "/account" },
       { label: "Create an account", href: "/sign-up" },
     ],
   },
@@ -41,7 +41,13 @@ export function Footer() {
             <ul className="mt-4 flex flex-col gap-2 text-[13px] text-[var(--lab-grey)]">
               {col.links.map((link) => (
                 <li key={link.label}>
-                  <Link href={link.href} className="hover:text-[var(--lab-ink)] hover:underline">
+                  <Link
+                    href={link.href}
+                    className="hover:text-[var(--lab-ink)] hover:underline"
+                    onClick={(e) => {
+                      if (link.href.startsWith("/#")) openHomeHash(e, link.href.slice(1));
+                    }}
+                  >
                     {link.label}
                   </Link>
                 </li>
@@ -56,7 +62,7 @@ export function Footer() {
             className="mt-4 flex border border-[var(--lab-rule-strong)] bg-white"
             onSubmit={(e) => {
               e.preventDefault();
-              toast("Thank you.", { description: "Draft: the list is not connected yet." });
+              toast("Thank you.", { description: "The list is not open yet." });
               e.currentTarget.reset();
             }}
           >
@@ -74,7 +80,9 @@ export function Footer() {
         </div>
       </div>
       <div className="lab-gutter mx-auto flex max-w-6xl items-center justify-between gap-4 border-t border-[var(--lab-rule)] py-5">
-        <Wordmark tone="ink" height={12} />
+        <Link href="/" aria-label="Aironé home" onClick={goHome}>
+          <Wordmark tone="ink" height={12} />
+        </Link>
         <p className="lab-type text-[11px] text-[var(--lab-grey)]">© Aironé</p>
       </div>
     </footer>

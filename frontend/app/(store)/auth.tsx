@@ -1,10 +1,11 @@
 import Image from "next/image";
-import { ACCOUNT_PERKS, AUTH_COPY, AuthForm, GUEST_NOTE, type AuthMode } from "./_parts/auth-form";
+import { AuthForm } from "./_parts/auth-form";
+import { ACCOUNT_PERKS, AUTH_COPY, GUEST_NOTE, type AuthMode } from "./_parts/auth-copy";
 import { Footer } from "./_parts/footer";
 import { Header } from "./_parts/header";
 
 
-/** Sign-in / sign-up: the form on paper beside a photograph. Not connected to the API yet. */
+/** Sign-in / sign-up: the form on paper beside a photograph. */
 export function AuthE({ mode }: { mode: AuthMode }) {
   const copy = AUTH_COPY[mode];
   return (

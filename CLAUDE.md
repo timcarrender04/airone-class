@@ -58,6 +58,14 @@ Coolify server; project "Airone", environments `dev` and `production`). Ids and 
 `.env`. Tests always use the local Docker `airone_test` database, so `docker compose up -d` is still
 needed for `npm test`. Production Postgres is private to the Coolify server.
 
+Production: storefront `aironecollection.com` (`www` redirects), admin `admin.aironecollection.com`, API
+`api.aironecollection.com`. Cloudflare proxies all of them and reaches Coolify through a Cloudflare Tunnel, so
+TLS ends at Cloudflare and Coolify domains are entered as `http://`. Variables are set per app in Coolify (list
+at the end of `.env.example`). The storefront's `API_URL` and the admin's `NEXT_PUBLIC_API_URL` are **build**
+variables. In production the API refuses to start unless `API_URL`, `STOREFRONT_URL` and `ADMIN_URL` are https
+and not localhost. The image has no `tsx`: seed and Stripe sync run in the API container as
+`npm run db:seed:prod` (no opening balances in production) and `npm run stripe:sync:prod`.
+
 ## Rules that are easy to break
 
 - Oil is tracked in **mL per fragrance**, not bottles. All volume maths goes through

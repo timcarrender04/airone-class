@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { requireStaff, type Auth } from "../auth/auth.js";
 import type { PaymentGateway } from "../checkout/gateway.js";
 import type { Db } from "../db/client.js";
+import type { Mailer } from "../email/mailer.js";
 import { orders, subscriptions } from "../db/schema.js";
 import { adminCustomerRoutes } from "./customers.js";
 import { adminInventoryRoutes, inventoryRows } from "./inventory.js";
@@ -13,13 +14,13 @@ import { adminSubscriptionRoutes } from "./subscriptions.js";
  * Everything under /admin. The staff check is registered first, so it also guards
  * every child plugin. Owner-only routes add requireOwner on top.
  */
-export function adminRoutes(db: Db, auth: Auth, gateway: PaymentGateway | null) {
+export function adminRoutes(db: Db, auth: Auth, gateway: PaymentGateway | null, mailer: Mailer, storefrontUrl: string) {
   return async (app: FastifyInstance) => {
     app.addHook("preHandler", requireStaff(auth));
 
     app.get("/admin/me", async (req) => req.staff);
 
-    await app.register(adminOrderRoutes(db, gateway));
+    await app.register(adminOrderRoutes(db, gateway, mailer, storefrontUrl));
     await app.register(adminSubscriptionRoutes(db, gateway));
     await app.register(adminInventoryRoutes(db));
     await app.register(adminCustomerRoutes(db));

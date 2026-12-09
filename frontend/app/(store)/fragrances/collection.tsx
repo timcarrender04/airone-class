@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ALL_SCENTS, BOUTIQUE, ESSENTIALS, scentId, type DraftScent } from "../_parts/catalog";
 import { Footer } from "../_parts/footer";
 import { Header } from "../_parts/header";
-import { FRAGRANCES, matchesQuery } from "../_parts/links";
+import { FRAGRANCES, goHome, matchesQuery } from "../_parts/links";
 import { ScentTile } from "../_parts/tiles";
 
 export function Collection() {
@@ -17,7 +17,7 @@ export function Collection() {
       <Header query={query} />
       <main className="lab-gutter mx-auto max-w-6xl pt-6 pb-20">
         <nav aria-label="Breadcrumb" className="lab-type text-[12px] text-[var(--lab-grey)]">
-          <Link href="/" className="hover:underline">home</Link> / <span>fragrances</span>
+          <Link href="/" className="hover:underline" onClick={goHome}>home</Link> / <span>fragrances</span>
         </nav>
 
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--lab-rule)] pb-4">
@@ -30,7 +30,7 @@ export function Collection() {
                   results for “{query}” · <Link href={FRAGRANCES} className="underline">clear</Link>
                 </>
               ) : (
-                "boutique no. 01 – no. 06, and essentials no. 01 – no. 04…"
+                "boutique and essentials…"
               )}
             </p>
           </div>
@@ -38,14 +38,14 @@ export function Collection() {
 
         {query ? (
           scents.length === 0 ? (
-            <p className="lab-type py-24 text-center text-[14px] text-[var(--lab-grey)]">no scent matches that… try a note, like “cedar” or “bergamot”.</p>
+            <p className="lab-type py-24 text-center text-[14px] text-[var(--lab-grey)]">no scent matches that… try a note, like “cedar” or “sandalwood”.</p>
           ) : (
             <ScentGrid scents={scents} />
           )
         ) : (
           <>
-            <CollectionBlock title="Boutique" line="no. 01 – no. 06…" scents={BOUTIQUE} cols="lg:grid-cols-3" />
-            <CollectionBlock title="Essentials" line="no. 01 – no. 04…" scents={ESSENTIALS} cols="lg:grid-cols-4" />
+            <CollectionBlock title="Boutique" line="distinctive fragrances, composed for the room…" scents={BOUTIQUE} cols="lg:grid-cols-4" />
+            <CollectionBlock title="Essentials" line="familiar scents from hotels and hospitality…" scents={ESSENTIALS} cols="lg:grid-cols-4" />
           </>
         )}
       </main>

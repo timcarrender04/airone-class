@@ -1,15 +1,27 @@
-import { Button, Description, Form, Input, Label, TextField } from "@heroui/react";
+"use client";
 
-export type AuthMode = "sign-in" | "sign-up";
+import { Button, Description, Form, Input, Label, TextField } from "@heroui/react";
+import { useEffect, useState } from "react";
+import { authRequest, currentAccount } from "./api";
+import type { AuthMode } from "./auth-copy";
+
+export type { AuthMode };
 
 /**
  * Fields match Better Auth on the API:
  *   sign-up  POST /api/auth/sign-up/email  { name, email, password }  (password ≥ 8)
  *   sign-in  POST /api/auth/sign-in/email  { email, password }
- * Draft only: not wired to the API yet.
  */
 export function AuthForm({ mode, dark = false, base }: { mode: AuthMode; dark?: boolean; base: string }) {
   const signUp = mode === "sign-up";
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    void currentAccount().then((user) => {
+      if (user) window.location.replace("/account");
+    });
+  }, []);
   const muted = dark ? "#ffffff99" : "var(--smoke)";
   const labelColor = dark ? "var(--champagne-light)" : "var(--ink)";
   const inputClass = dark
@@ -31,8 +43,32 @@ export function AuthForm({ mode, dark = false, base }: { mode: AuthMode; dark?: 
     </TextField>
   );
 
+  async function submit(form: FormData) {
+    setPending(true);
+    setError(null);
+    const email = String(form.get("email") ?? "");
+    const password = String(form.get("password") ?? "");
+    try {
+      await authRequest(
+        signUp ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email",
+        signUp ? { name: String(form.get("name") ?? ""), email, password } : { email, password },
+      );
+      window.location.assign("/account");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setPending(false);
+    }
+  }
+
   return (
-    <Form className="flex w-full flex-col gap-6">
+    <Form
+      method="post"
+      className="flex w-full flex-col gap-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit(new FormData(e.currentTarget));
+      }}
+    >
       {signUp && field("name", "Name", "text", "name", "Your name")}
       {field("email", "Email", "email", "email", "you@example.com")}
       {field(
@@ -44,7 +80,13 @@ export function AuthForm({ mode, dark = false, base }: { mode: AuthMode; dark?: 
         signUp ? "At least 8 characters." : undefined,
       )}
 
-      <Button type="submit" className={`btn-brand mt-2 w-full ${dark ? "btn-gold" : "btn-ink"}`}>
+      {error && (
+        <p role="alert" className="text-sm" style={{ color: dark ? "#ffffffd9" : "var(--lab-ink)" }}>
+          {error}
+        </p>
+      )}
+
+      <Button type="submit" isPending={pending} className={`btn-brand mt-2 w-full ${dark ? "btn-gold" : "btn-ink"}`}>
         {signUp ? "Create account" : "Sign in"}
       </Button>
 
@@ -58,24 +100,3 @@ export function AuthForm({ mode, dark = false, base }: { mode: AuthMode; dark?: 
   );
 }
 
-export const AUTH_COPY = {
-  "sign-in": {
-    eyebrow: "Account",
-    title: "Welcome back.",
-    lede: "Your orders, your refills and the scent the quiz chose for you.",
-  },
-  "sign-up": {
-    eyebrow: "Create an account",
-    title: "Keep your scent close.",
-    lede: "An account holds your orders, one-tap reorder and your subscription. Checkout never needs one.",
-  },
-} as const;
-
-export const ACCOUNT_PERKS = [
-  "Subscribe & save 20%: refills every 30, 45 or 60 days",
-  "Swap, skip or pause a refill from your account",
-  "One-tap reorder of anything you have bought",
-  "The scent the quiz chose, kept on file",
-];
-
-export const GUEST_NOTE = "Bought as a guest? Look up any order with its number and your email.";

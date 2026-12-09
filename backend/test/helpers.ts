@@ -2,9 +2,10 @@ import { sql } from "drizzle-orm";
 import Stripe from "stripe";
 import { buildApp } from "../src/app.js";
 import { createAuth } from "../src/auth/auth.js";
-import type { CheckoutSessionInput, PaymentGateway, SubscriptionCheckoutInput } from "../src/checkout/gateway.js";
+import type { CardOnFile, CheckoutSessionInput, PaymentGateway, SubscriptionCheckoutInput } from "../src/checkout/gateway.js";
 import { createDb, runMigrations } from "../src/db/client.js";
 import { ensureStaffUser, seedCatalog, seedOpeningBalances } from "../src/db/seed-data.js";
+import { capturingMailer, type OutboundMessage } from "../src/email/mailer.js";
 import { loadEnv } from "../src/env.js";
 
 export const WEBHOOK_SECRET = "whsec_test_secret";
@@ -23,7 +24,7 @@ export async function setup() {
   const { db, pool } = createDb(env.DATABASE_URL);
   await runMigrations(db);
   await db.execute(sql`
-    truncate table stripe_events, oil_movements, order_items, orders, subscriptions, oil_pools, variants, fragrances,
+    truncate table outbound_emails, stripe_events, oil_movements, order_items, orders, subscriptions, oil_pools, variants, fragrances,
       collections, settings, verification, account, session, "user" restart identity cascade
   `);
 
@@ -35,10 +36,23 @@ export async function setup() {
   const refunds: { id: string; paymentIntentId: string | null; invoiceId: string | null; amountCents: number; orderId: string; idempotencyKey: string }[] = [];
   const paused: string[] = [];
   const resumed: string[] = [];
-  const gateway: PaymentGateway & { fail: boolean } = {
+  const priceChanges: { id: string; priceLookupKey: string }[] = [];
+  const portals: { customerId: string; returnUrl: string }[] = [];
+  const gateway: PaymentGateway & { fail: boolean; card: CardOnFile | null; portals: typeof portals } = {
     fail: false,
+    card: null,
+    portals,
     async ensureCustomer({ userId }) {
       return `cus_test_${userId}`;
+    },
+    async cardOnFile() {
+      if (this.fail) throw new Error("gateway down");
+      return this.card;
+    },
+    async billingPortal(customerId, returnUrl) {
+      if (this.fail) throw new Error("gateway down");
+      this.portals.push({ customerId, returnUrl });
+      return { url: "https://billing.test/portal" };
     },
     async createSubscriptionCheckout(input) {
       if (this.fail) throw new Error("gateway down");
@@ -69,6 +83,10 @@ export async function setup() {
       resumed.push(id);
       return { nextChargeAt: new Date(Date.now() + 10 * 86_400_000) };
     },
+    async changeSubscriptionPrice(id, priceLookupKey) {
+      if (this.fail) throw new Error("gateway down");
+      priceChanges.push({ id, priceLookupKey });
+    },
     async createCheckoutSession(input) {
       if (this.fail) throw new Error("gateway down");
       sessions.push(input);
@@ -76,7 +94,8 @@ export async function setup() {
     },
   };
   const stripe = new Stripe("sk_test_not_configured");
-  const app = await buildApp({ db, env, auth, gateway, stripe });
+  const sent: OutboundMessage[] = [];
+  const app = await buildApp({ db, env, auth, gateway, stripe, mailer: capturingMailer(sent) });
 
   await seedCatalog(db);
   const owner = await ensureStaffUser(db, auth, OWNER);
@@ -161,7 +180,7 @@ export async function setup() {
     await pool.end();
   }
 
-  return { app, db, auth, gateway, sessions, subscriptionSessions, deferred, cancelledAtPeriodEnd, refunds, paused, resumed, signIn, signUp, sendEvent, invoiceEvent, completed, close };
+  return { app, db, auth, gateway, sessions, subscriptionSessions, deferred, cancelledAtPeriodEnd, refunds, paused, resumed, priceChanges, sent, signIn, signUp, sendEvent, invoiceEvent, completed, close };
 }
 
 export type Ctx = Awaited<ReturnType<typeof setup>>;

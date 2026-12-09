@@ -3,6 +3,8 @@ import type { FastifyInstance } from "fastify";
 import Stripe from "stripe";
 import type { Db, Tx } from "../db/client.js";
 import { orders, stripeEvents } from "../db/schema.js";
+import { deliverPendingEmails, enqueueOrderEmail } from "../email/orders.js";
+import type { Mailer } from "../email/mailer.js";
 import { commitSale, releaseReservation } from "../inventory/service.js";
 import { recordRefund } from "../orders/service.js";
 import {
@@ -158,6 +160,8 @@ export async function handleStripeEvent(db: Db, event: Stripe.Event) {
           stripePaymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
         })
         .where(eq(orders.id, order.id));
+      const email = session.customer_details?.email ?? order.email;
+      if (email) await enqueueOrderEmail(tx, { orderId: order.id, kind: "confirmation", dedupeKey: "paid" });
       return "paid" as const;
     }
 
@@ -168,7 +172,7 @@ export async function handleStripeEvent(db: Db, event: Stripe.Event) {
   });
 }
 
-export function webhookRoutes(db: Db, stripe: Stripe, webhookSecret: string | undefined) {
+export function webhookRoutes(db: Db, stripe: Stripe, webhookSecret: string | undefined, mailer: Mailer, storefrontUrl: string) {
   return async (app: FastifyInstance) => {
     // Signature checks need the exact bytes Stripe sent, so this scope keeps the body raw.
     app.removeAllContentTypeParsers();
@@ -187,6 +191,9 @@ export function webhookRoutes(db: Db, stripe: Stripe, webhookSecret: string | un
         return reply.code(400).send({ error: "Invalid signature" });
       }
       const result = await handleStripeEvent(db, event);
+      await deliverPendingEmails(db, mailer, { storefrontUrl, log: req.log }).catch((err) => {
+        req.log.error({ err }, "order mail flush failed");
+      });
       req.log.info({ eventId: event.id, type: event.type, result }, "stripe event");
       return { received: true, result };
     });

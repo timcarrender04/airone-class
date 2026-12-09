@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { optionalAccount, type Auth } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import { orderItems, orders, variants } from "../db/schema.js";
 import type { Env } from "../env.js";
@@ -40,12 +41,13 @@ export async function releaseStaleOrders(db: Db, olderThanMinutes = 60) {
   return stale.length;
 }
 
-export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null) {
+export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null, auth: Auth) {
   return async (app: FastifyInstance) => {
     app.post("/checkout", async (req, reply) => {
       if (!gateway) return reply.code(503).send({ error: "Payments are not configured" });
       const parsed = body.safeParse(req.body);
       if (!parsed.success) return reply.code(400).send({ error: "Invalid request", issues: parsed.error.issues });
+      const buyer = await optionalAccount(auth, req);
 
       // Merge duplicate variants so quantities add up.
       const wanted = new Map<string, number>();
@@ -78,7 +80,12 @@ export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null)
           await lockPools(tx, [...new Set(lines.map((l) => l.poolId))]);
           const [order] = await tx
             .insert(orders)
-            .values({ status: "pending", email: parsed.data.email, subtotalCents })
+            .values({
+              status: "pending",
+              email: parsed.data.email ?? buyer?.email,
+              userId: buyer?.id,
+              subtotalCents,
+            })
             .returning({ id: orders.id });
           await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
           await reserveForOrder(tx, order!.id, lines);

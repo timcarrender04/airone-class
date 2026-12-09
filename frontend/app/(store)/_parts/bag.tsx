@@ -3,7 +3,7 @@
 import { Drawer, NumberField } from "@heroui/react";
 import Image from "next/image";
 import Link from "next/link";
-import { BULK_PERCENT_OFF, formatCents } from "./catalog";
+import { BULK_PERCENT_OFF, CADENCES, SUBSCRIBE_PERCENT_OFF, formatCents, type Cadence } from "./catalog";
 import { fontVars } from "./fonts";
 import { usePhotos } from "./bottle";
 import { Vessel } from "./vessel";
@@ -11,8 +11,62 @@ import { useShop } from "./shop";
 
 import { FRAGRANCES } from "./links";
 
+const choiceTab =
+  "lab-type border-b border-transparent pb-1 text-[12px] text-[var(--lab-grey)] aria-selected:border-[var(--lab-ink)] aria-selected:text-[var(--lab-ink)]";
+
+function PurchaseChoice({
+  name,
+  cadence,
+  onChange,
+}: {
+  name: string;
+  cadence: Cadence | null;
+  onChange: (cadence: Cadence | null) => void;
+}) {
+  return (
+    <div className="mt-2">
+      <div role="tablist" aria-label={`Purchase for ${name}`} className="flex gap-4">
+        <button type="button" role="tab" aria-selected={cadence === null} className={choiceTab} onClick={() => onChange(null)}>
+          one-time
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={cadence !== null}
+          className={choiceTab}
+          onClick={() => {
+            if (cadence === null) onChange(CADENCES[0]);
+          }}
+        >
+          subscribe
+        </button>
+      </div>
+      {cadence !== null && (
+        <div role="radiogroup" aria-label={`Refill every for ${name}`} className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="lab-type text-[12px] text-[var(--lab-grey)]">every</span>
+          <div className="flex">
+            {CADENCES.map((days) => (
+              <button
+                key={days}
+                type="button"
+                role="radio"
+                aria-checked={cadence === days}
+                onClick={() => onChange(days)}
+                className="lab-type -ml-px h-7 w-9 border border-[var(--lab-rule-strong)] text-[12px] aria-checked:border-[var(--lab-ink)] aria-checked:bg-[var(--lab-ink)] aria-checked:text-white"
+              >
+                {days}
+              </button>
+            ))}
+          </div>
+          <span className="lab-type text-[12px] text-[var(--lab-grey)]">days · {SUBSCRIBE_PERCENT_OFF}% off</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Bag() {
-  const { lines, count, totals, setQty, remove, bagOpen, setBagOpen } = useShop();
+  const { lines, count, totals, setQty, setPurchase, remove, bagOpen, setBagOpen } = useShop();
   const photos = usePhotos();
 
   return (
@@ -30,7 +84,7 @@ export function Bag() {
                 <Vessel tone="#b9b7b0" height={130} />
                 <p className="lab-type text-[13px] text-[var(--lab-grey)]">your bag is empty…</p>
                 <Link href={FRAGRANCES} className="lab-btn" onClick={() => setBagOpen(false)}>
-                  Browse fragrances
+                  See the fragrances
                 </Link>
               </div>
             ) : (
@@ -56,8 +110,12 @@ export function Bag() {
                         <p className="lab-type text-[13px]">{formatCents(line.unitCents * line.qty)}</p>
                       </div>
                       <p className="lab-type mt-1 text-[12px] text-[var(--lab-grey)]">{line.detail.toLowerCase()}</p>
-                      {line.cadence !== null && (
-                        <p className="lab-type text-[12px] text-[var(--lab-grey)]">refill: every {line.cadence} days</p>
+                      {line.kind === "scent" && line.size && (
+                        <PurchaseChoice
+                          name={line.name}
+                          cadence={line.cadence}
+                          onChange={(cadence) => setPurchase(line.id, cadence)}
+                        />
                       )}
                       {line.note && <p className="lab-type text-[12px] text-[var(--lab-grey)]">{line.note.toLowerCase()}</p>}
                       <div className="mt-3 flex items-center justify-between">
@@ -92,15 +150,9 @@ export function Bag() {
                   <dt>subtotal</dt>
                   <dd>{formatCents(totals.subtotalCents)}</dd>
                 </div>
-                {totals.bundleCount > 0 && (
-                  <div className="flex justify-between">
-                    <dt>scent + system · $10 off each</dt>
-                    <dd>−{formatCents(totals.bundleCents)}</dd>
-                  </div>
-                )}
                 {totals.bulkEligible && (
                   <div className="flex justify-between">
-                    <dt>bulk discount · {BULK_PERCENT_OFF}%</dt>
+                    <dt>three or more · {BULK_PERCENT_OFF}%</dt>
                     <dd>−{formatCents(totals.bulkCents)}</dd>
                   </div>
                 )}
@@ -113,15 +165,19 @@ export function Bag() {
                 <span className="lab-title text-[14px]">Total</span>
                 <span className="lab-type text-[18px]">{formatCents(totals.totalCents)}</span>
               </div>
-              <p className="lab-type text-[11px] text-[var(--lab-grey)]">
-                {totals.bulkEligible
-                  ? `${BULK_PERCENT_OFF}% off your entire purchase is applied at checkout.`
-                  : `add ${totals.itemsToBulk} more item${totals.itemsToBulk === 1 ? "" : "s"} to save ${BULK_PERCENT_OFF}% on your entire purchase.`}
-              </p>
+              {lines.some((line) => line.cadence === null) && (
+                <p className="lab-type text-[11px] text-[var(--lab-grey)]">
+                  {totals.bulkEligible
+                    ? `${BULK_PERCENT_OFF}% comes off this order at checkout.`
+                    : totals.itemsToBulk === 1
+                      ? `One more item, and ${BULK_PERCENT_OFF}% comes off the order.`
+                      : `${totals.itemsToBulk} more items, and ${BULK_PERCENT_OFF}% comes off the order.`}
+                </p>
+              )}
               <button type="button" className="lab-btn h-11 w-full" onClick={() => setBagOpen(false)}>
                 Checkout
               </button>
-              <p className="lab-type text-center text-[11px] text-[var(--lab-grey)]">draft: checkout is not connected yet.</p>
+              <p className="lab-type text-center text-[11px] text-[var(--lab-grey)]">Checkout is not open yet.</p>
             </Drawer.Footer>
           )}
         </Drawer.Dialog>

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { PaymentGateway } from "../checkout/gateway.js";
 import type { Db, Tx } from "../db/client.js";
 import { orderEvents, orderItems, orderRefunds, orders } from "../db/schema.js";
+import { enqueueOrderEmail } from "../email/orders.js";
 import { returnOilForOrder } from "../inventory/service.js";
 
 type Order = typeof orders.$inferSelect;
@@ -96,7 +97,12 @@ export async function setFulfillment(db: Db, orderId: string, input: Fulfillment
       data: { from: order.fulfillmentStatus, to: input.status, method, trackingNumber: tracking },
       actorId,
     });
-    // TODO(emails): send the "your order has shipped" email here once email sending exists.
+    if (to > from && input.status === "shipped" && patch.shippedAt) {
+      await enqueueOrderEmail(tx, { orderId, kind: "shipped", dedupeKey: patch.shippedAt.toISOString() });
+    }
+    if (to > from && input.status === "delivered" && patch.deliveredAt) {
+      await enqueueOrderEmail(tx, { orderId, kind: "delivered", dedupeKey: patch.deliveredAt.toISOString() });
+    }
     return updated!;
   });
 }
@@ -139,6 +145,7 @@ export async function recordRefund(
     data: { stripeRefundId: r.stripeRefundId, amountCents: r.amountCents, totalRefundedCents: refunded },
     actorId: r.actorId,
   });
+  if (order.email) await enqueueOrderEmail(tx, { orderId: order.id, kind: "refund", dedupeKey: r.stripeRefundId });
   return true;
 }
 

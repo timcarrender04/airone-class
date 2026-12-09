@@ -21,10 +21,20 @@ export interface SubscriptionCheckoutInput {
   expiresAt: Date;
 }
 
+/** The card a customer can see. No payment-provider ids. */
+export type CardOnFile = { brand: string; last4: string; expMonth: number; expYear: number };
+
 export interface PaymentGateway {
   createCheckoutSession(input: CheckoutSessionInput): Promise<{ id: string; url: string }>;
   /** Find or create the provider's customer record for one of our users. */
   ensureCustomer(input: { userId: string; email: string; name: string }): Promise<string>;
+  /** The customer's default card, or null when they have not saved one. */
+  cardOnFile(customerId: string): Promise<CardOnFile | null>;
+  /**
+   * A short-lived page where the customer can replace that card or their billing name
+   * and address. Cancel, pause, and plan changes stay on our account page.
+   */
+  billingPortal(customerId: string, returnUrl: string): Promise<{ url: string }>;
   createSubscriptionCheckout(input: SubscriptionCheckoutInput): Promise<{ id: string; url: string }>;
   /** Move the next charge to `until` without charging anything now. */
   deferNextCharge(providerSubscriptionId: string, until: Date): Promise<void>;
@@ -44,9 +54,49 @@ export interface PaymentGateway {
   pauseBilling(providerSubscriptionId: string): Promise<void>;
   /** Start charging again; returns when the next charge falls, if the provider says. */
   resumeBilling(providerSubscriptionId: string): Promise<{ nextChargeAt: Date | null }>;
+  /** Swap the price on the next invoice. Nothing is charged now. */
+  changeSubscriptionPrice(providerSubscriptionId: string, priceLookupKey: string): Promise<void>;
+}
+
+function cardOnFileFrom(method: Stripe.PaymentMethod | string | null | undefined): CardOnFile | null {
+  if (!method || typeof method === "string" || method.type !== "card" || !method.card) return null;
+  return {
+    brand: method.card.brand,
+    last4: method.card.last4,
+    expMonth: method.card.exp_month,
+    expYear: method.card.exp_year,
+  };
 }
 
 export function createStripeGateway(stripe: Stripe): PaymentGateway {
+  /** Reused so each visit does not create another portal configuration. */
+  let portalConfigurationId: string | undefined;
+
+  async function portalConfiguration() {
+    if (portalConfigurationId) return portalConfigurationId;
+    const listed = await stripe.billingPortal.configurations.list({ limit: 100, active: true });
+    const ours = listed.data.find((configuration) => configuration.metadata?.airone === "account-billing");
+    if (ours) {
+      portalConfigurationId = ours.id;
+      return ours.id;
+    }
+    const created = await stripe.billingPortal.configurations.create({
+      name: "Aironé account",
+      metadata: { airone: "account-billing" },
+      business_profile: { headline: "Aironé" },
+      features: {
+        payment_method_update: { enabled: true },
+        customer_update: { enabled: true, allowed_updates: ["name", "address"] },
+        invoice_history: { enabled: false },
+        subscription_cancel: { enabled: false },
+        subscription_pause: { enabled: false },
+        subscription_update: { enabled: false, default_allowed_updates: [], products: [] },
+      },
+    });
+    portalConfigurationId = created.id;
+    return created.id;
+  }
+
   return {
     async createCheckoutSession(input) {
       const session = await stripe.checkout.sessions.create(
@@ -79,6 +129,26 @@ export function createStripeGateway(stripe: Stripe): PaymentGateway {
         { idempotencyKey: `customer-${userId}` },
       );
       return customer.id;
+    },
+
+    async cardOnFile(customerId) {
+      const customer = await stripe.customers.retrieve(customerId, {
+        expand: ["invoice_settings.default_payment_method"],
+      });
+      if (customer.deleted) return null;
+      const preferred = cardOnFileFrom(customer.invoice_settings?.default_payment_method);
+      if (preferred) return preferred;
+      const list = await stripe.paymentMethods.list({ customer: customerId, type: "card", limit: 1 });
+      return cardOnFileFrom(list.data[0]);
+    },
+
+    async billingPortal(customerId, returnUrl) {
+      const session = await stripe.billingPortal.sessions.create({
+        customer: customerId,
+        return_url: returnUrl,
+        configuration: await portalConfiguration(),
+      });
+      return { url: session.url };
     },
 
     async createSubscriptionCheckout(input) {
@@ -141,6 +211,19 @@ export function createStripeGateway(stripe: Stripe): PaymentGateway {
       const sub = await stripe.subscriptions.update(providerSubscriptionId, { pause_collection: null });
       const end = sub.items.data[0]?.current_period_end;
       return { nextChargeAt: end ? new Date(end * 1000) : null };
+    },
+
+    async changeSubscriptionPrice(providerSubscriptionId, priceLookupKey) {
+      const prices = await stripe.prices.list({ lookup_keys: [priceLookupKey], active: true, limit: 1 });
+      const price = prices.data[0];
+      if (!price) throw new Error(`No Stripe price with lookup key ${priceLookupKey}; run npm run stripe:sync`);
+      const current = await stripe.subscriptions.retrieve(providerSubscriptionId);
+      const itemId = current.items.data[0]?.id;
+      if (!itemId) throw new Error("Subscription has no price to change");
+      await stripe.subscriptions.update(providerSubscriptionId, {
+        items: [{ id: itemId, price: price.id }],
+        proration_behavior: "none",
+      });
     },
   };
 }

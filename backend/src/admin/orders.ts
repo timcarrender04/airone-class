@@ -5,6 +5,8 @@ import { requireOwner } from "../auth/auth.js";
 import type { PaymentGateway } from "../checkout/gateway.js";
 import type { Db } from "../db/client.js";
 import { oilMovements, orderEvents, orderRefunds, orders, subscriptions, user } from "../db/schema.js";
+import { deliverPendingEmails } from "../email/orders.js";
+import type { Mailer } from "../email/mailer.js";
 import { addOrderNote, refundOrder, setFulfillment, trackingUrl } from "../orders/service.js";
 import { badRequest, fail, isUuid, uuid } from "./shared.js";
 
@@ -44,7 +46,7 @@ function searchFilter(q: string): SQL | undefined {
 
 const withTracking = <T extends typeof orders.$inferSelect>(o: T) => ({ ...o, trackingUrl: trackingUrl(o) });
 
-export function adminOrderRoutes(db: Db, gateway: PaymentGateway | null) {
+export function adminOrderRoutes(db: Db, gateway: PaymentGateway | null, mailer: Mailer, storefrontUrl: string) {
   return async (app: FastifyInstance) => {
     app.get("/admin/orders", async (req, reply) => {
       const q = listQuery.safeParse(req.query);
@@ -124,7 +126,11 @@ export function adminOrderRoutes(db: Db, gateway: PaymentGateway | null) {
       const body = fulfillmentBody.safeParse(req.body);
       if (!body.success) return badRequest(reply, body.error);
       try {
-        return withTracking(await setFulfillment(db, req.params.id, body.data, req.staff!.id));
+        const updated = withTracking(await setFulfillment(db, req.params.id, body.data, req.staff!.id));
+        await deliverPendingEmails(db, mailer, { storefrontUrl, log: req.log }).catch((err) => {
+          req.log.error({ err }, "order mail flush failed");
+        });
+        return updated;
       } catch (err) {
         return fail(reply, err);
       }
@@ -141,6 +147,9 @@ export function adminOrderRoutes(db: Db, gateway: PaymentGateway | null) {
       const restock = [...merged].map(([orderItemId, quantity]) => ({ orderItemId, quantity }));
       try {
         const result = await refundOrder(db, gateway, req.params.id, { ...body.data, restock }, req.staff!.id);
+        await deliverPendingEmails(db, mailer, { storefrontUrl, log: req.log }).catch((err) => {
+          req.log.error({ err }, "order mail flush failed");
+        });
         return { ...result, order: withTracking(result.order) };
       } catch (err) {
         return fail(reply, err);

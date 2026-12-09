@@ -263,6 +263,33 @@ export const orderRefunds = pgTable(
   (t) => [check("order_refunds_amount_positive", sql`${t.amountCents} > 0`)],
 );
 
+export const outboundEmailKind = pgEnum("outbound_email_kind", ["confirmation", "shipped", "delivered", "refund"]);
+
+/**
+ * One row per customer email we intend to send. Written in the same transaction as the
+ * payment, shipment, or refund, then sent after commit. `dedupe_key` stops a webhook
+ * echo or a replayed event from mailing twice; a later shipment gets a new key.
+ */
+export const outboundEmails = pgTable(
+  "outbound_emails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    kind: outboundEmailKind("kind").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Set while a worker is sending. Another flush can claim the row again after five minutes. */
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("outbound_emails_dedupe").on(t.orderId, t.kind, t.dedupeKey),
+    index("outbound_emails_unsent").on(t.sentAt),
+  ],
+);
+
 /* ---------- Subscriptions ---------- */
 
 export const subscriptionStatus = pgEnum("subscription_status", ["incomplete", "active", "past_due", "cancelled"]);
@@ -287,7 +314,7 @@ export const subscriptions = pgTable(
     /** The shipment date the customer skipped; cleared when the next shipment goes out. */
     skippedShipmentAt: timestamp("skipped_shipment_at", { withTimezone: true }),
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
-    /** Set while billing is paused by staff. The next shipment stays held. */
+    /** Set while billing is paused. The next shipment stays held. */
     pausedAt: timestamp("paused_at", { withTimezone: true }),
     /** Where shipments go, captured at checkout. Stripe does not repeat it on renewal invoices. */
     shippingName: text("shipping_name"),

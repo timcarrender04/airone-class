@@ -1,7 +1,7 @@
 /**
- * Static catalog until the storefront reads the API. Customer-facing names are the collection and
- * number (`Boutique No. 01`, slug `boutique-no-01`). Supplier names stay on the API's internalRef
- * and never appear here. Notes are preliminary.
+ * Static catalog until the storefront reads the API. Names, notes and copy follow the earlier
+ * site (`airone/src/lib/mock-data.ts`): the Signature line, Aironé No. 1 to No. 4, at
+ * `airone-no-1` to `airone-no-4`.
  */
 export type CollectionName = "Boutique" | "Essentials";
 
@@ -10,6 +10,10 @@ export type DraftScent = {
   number: string;
   notes: string;
   tone: string;
+  /** Quiet photograph of the notes, behind the bottle. */
+  still?: string;
+  /** Pending fragrances stay on the page and cannot be bought. */
+  forSale: boolean;
   /** Short character line, shown on the tile. */
   tagline?: string;
   /** The one-sentence blend. */
@@ -27,144 +31,116 @@ export type DraftScent = {
 type ScentDraft = {
   number: string;
   tone: string;
-  tagline: string;
-  blend: string;
+  description: string;
+  longDescription: string;
   notes: string;
   pyramid: { top: string[]; heart: string[]; base: string[] };
+  profile: string[];
+  perfectFor: string[];
+  inspiration: string;
 };
 
-function scent(collection: CollectionName, input: ScentDraft): DraftScent {
-  return {
-    collection,
-    number: input.number,
-    tone: input.tone,
-    tagline: input.tagline,
-    notes: input.notes,
-    description: input.blend,
-    longDescription: input.blend,
-    pyramid: input.pyramid,
-  };
+function scent(input: ScentDraft & { still?: string }): DraftScent {
+  return { collection: "Boutique", forSale: true, ...input };
 }
 
-/** Boutique, No. 01 to No. 06. */
-export const BOUTIQUE: DraftScent[] = [
-  scent("Boutique", {
-    number: "01",
-    tone: "#8a8f72",
-    tagline: "Warm, inviting and sophisticated.",
-    blend: "A refined blend of fresh citrus, rich woods and soft musk.",
-    notes: "bergamot · mahogany · musk",
-    pyramid: { top: ["Bergamot"], heart: ["Mahogany"], base: ["Soft musk"] },
-  }),
-  scent("Boutique", {
-    number: "02",
-    tone: "#c4a882",
-    tagline: "Refreshing yet sophisticated.",
-    blend: "Vibrant grapefruit meets delicate florals and earthy woods.",
-    notes: "grapefruit · jasmine · patchouli",
+/** Boutique No. 1 to No. 4. The bottle is numbered only. There is no separate scent name. */
+export const SIGNATURE: DraftScent[] = [
+  scent({
+    number: "1",
+    tone: "#d1ab64",
+    still: "/airone/notes-boutique-1.jpg",
+    description: "Orange and leather open it. Sandalwood and cedar stay.",
+    longDescription: "Bright at first, then quiet. A room that feels looked after.",
+    notes: "orange · leather · sandalwood",
     pyramid: {
-      top: ["Pink grapefruit"],
-      heart: ["Cyclamen", "Jasmine"],
-      base: ["Patchouli", "Warm spices", "Woods"],
+      top: ["Orange", "Tropical Fruits", "Leather"],
+      heart: ["Cardamom", "Vetiver", "Violet"],
+      base: ["Sandalwood", "Iris", "Cedar"],
     },
+    profile: ["Bright Citrus", "Soft Leather", "Warm Woods"],
+    perfectFor: ["Living rooms", "Entryways", "Offices"],
+    inspiration: "Marble, morning light, and the door held open for you.",
   }),
-  scent("Boutique", {
-    number: "03",
-    tone: "#a89878",
-    tagline: "Grounding.",
-    blend: "A grounding blend of creamy sandalwood, earthy vetiver and warm amber.",
-    notes: "cedarwood · sandalwood · amberwood",
-    pyramid: { top: ["Cedarwood"], heart: ["Sandalwood", "Vetiver"], base: ["Amberwood"] },
-  }),
-  scent("Boutique", {
-    number: "04",
-    tone: "#7a5340",
-    tagline: "Rich leather and warm amber.",
-    blend: "Rich leather and aromatic spices unfold into smooth sandalwood and warm amber.",
-    notes: "cardamom · leather · sandalwood",
+  scent({
+    number: "2",
+    tone: "#775945",
+    still: "/airone/notes-boutique-2.jpg",
+    description: "Sandalwood, cedar, and a little leather.",
+    longDescription: "It sits in the room without taking it over.",
+    notes: "sandalwood · cedar · amber",
     pyramid: {
-      top: ["Cardamom", "Lemon", "Leather"],
-      heart: ["Sandalwood", "Cedarwood", "Cinnamon"],
-      base: ["Amber", "Vetiver", "Musk"],
+      top: ["Cardamom", "Cucumber"],
+      heart: ["Amber", "Leather", "Violet"],
+      base: ["Musk", "Sandalwood", "Cedar", "Fir"],
     },
+    profile: ["Sandalwood", "Cedar", "Leather", "Amber"],
+    perfectFor: ["Offices", "Libraries", "Bedrooms"],
+    inspiration: "A library at dusk. Leather, resin, and no need to speak.",
   }),
-  scent("Boutique", {
-    number: "05",
-    tone: "#b08968",
-    tagline: "Distinctive and timeless.",
-    blend: "An expressive blend of aromatic spices, smoky woods and soft leather.",
-    notes: "cardamom · sandalwood · leather",
+  scent({
+    number: "3",
+    tone: "#c7664c",
+    still: "/airone/notes-boutique-3.jpg",
+    description: "Saffron and almond, then jasmine, then ambergris and caramel.",
+    longDescription: "It stays after people have settled in.",
+    notes: "saffron · jasmine · ambergris",
     pyramid: {
-      top: ["Cardamom", "Violet"],
-      heart: ["Iris", "Sandalwood", "Cedarwood"],
-      base: ["Leather", "Musk", "Smoky woods"],
+      top: ["Saffron", "Almond"],
+      heart: ["Jasmine", "Cedarwood"],
+      base: ["Ambergris", "Caramel"],
     },
+    profile: ["Warm", "Elegant", "Smooth"],
+    perfectFor: ["Living rooms", "Bedrooms"],
+    inspiration: "The last hour of a long dinner, when nobody wants to leave.",
   }),
-  scent("Boutique", {
-    number: "06",
-    tone: "#d9d3c5",
-    tagline: "Calming.",
-    blend: "A calming blend of delicate white tea, refreshing aloe and comforting woods.",
-    notes: "white tea · aloe · sandalwood",
+  scent({
+    number: "4",
+    tone: "#71aaae",
+    still: "/airone/notes-boutique-4.jpg",
+    description: "Melon and peach, then tuberose, then sandalwood.",
+    longDescription: "Light, and a little like the coast.",
+    notes: "melon · tuberose · sandalwood",
     pyramid: {
-      top: ["White tea", "Aloe vera"],
-      heart: ["Cedarwood", "Vanilla"],
-      base: ["Sandalwood", "Amber", "Musk"],
+      top: ["Melon", "Peach", "Apple"],
+      heart: ["Mimosa", "Tuberose", "Freesia", "Lily of the Valley"],
+      base: ["Sandalwood", "Musk", "Moss"],
     },
+    profile: ["Fresh Fruit", "Soft Florals", "Clean Woods"],
+    perfectFor: ["Bathrooms", "Entryways"],
+    inspiration: "Salt on the windowsill, linen drying, the sea two streets away.",
   }),
 ];
 
-/** Essentials, No. 01 to No. 04. */
-export const ESSENTIALS: DraftScent[] = [
-  scent("Essentials", {
-    number: "01",
-    tone: "#9aaa96",
-    tagline: "Clean and welcoming.",
-    blend: "A refreshing blend of delicate white tea, fresh greens and soft musk.",
-    notes: "cucumber · white tea · musk",
-    pyramid: {
-      top: ["Cucumber", "Coriander", "Green leaves"],
-      heart: ["White tea", "Jasmine", "Violet"],
-      base: ["Thyme", "Soft musk"],
-    },
-  }),
-  scent("Essentials", {
-    number: "02",
-    tone: "#e0c2a8",
-    tagline: "Fruity freshness, a smooth woody finish.",
-    blend: "A grapefruit-forward interpretation of sandalwood with a slightly fruity freshness and a smooth woody finish.",
-    notes: "grapefruit · sandalwood · cedarwood",
-    pyramid: {
-      top: ["Pink grapefruit", "Bright citrus"],
-      heart: ["Sandalwood", "Soft fruity accords"],
-      base: ["Cedarwood", "Musk"],
-    },
-  }),
-  scent("Essentials", {
-    number: "03",
-    tone: "#8c5a52",
-    tagline: "Rich and elegantly sweet.",
-    blend: "A captivating blend of delicate florals, golden amber and luminous woods.",
-    notes: "saffron · jasmine · amberwood",
-    pyramid: {
-      top: ["Saffron", "Jasmine"],
-      heart: ["Amberwood", "Ambergris accord"],
-      base: ["Cedarwood", "Fir resin"],
-    },
-  }),
-  scent("Essentials", {
-    number: "04",
-    tone: "#8aa0a6",
-    tagline: "Crisp, breezy and inviting.",
-    blend: "Refreshing coastal air meets sparkling citrus and delicate florals.",
-    notes: "bergamot · jasmine · musk",
-    pyramid: {
-      top: ["Bergamot", "Marine accords"],
-      heart: ["Jasmine", "Soft florals"],
-      base: ["Light woods", "Clean musk"],
-    },
-  }),
+const PENDING = "Not available yet.";
+
+/** Boutique No. 5 is prepared. It cannot be bought until the fragrance is approved. */
+export const BOUTIQUE: DraftScent[] = [
+  ...SIGNATURE,
+  {
+    collection: "Boutique",
+    number: "5",
+    tone: "#8d735b",
+    notes: "",
+    forSale: false,
+    tagline: "In preparation",
+    description: PENDING,
+  },
 ];
+
+/**
+ * The Essentials line. These are not the boutique fragrances. Notes are not on the page until
+ * each one is approved, so none of them can be bought yet.
+ */
+export const ESSENTIALS: DraftScent[] = ["1", "2", "3", "4", "5"].map((number, index) => ({
+  collection: "Essentials" as const,
+  number,
+  tone: ["#8a6a3a", "#5c6b73", "#9a7b6a", "#6e7a62", "#7a6a78"][index],
+  notes: "",
+  forSale: false,
+  tagline: "In preparation",
+  description: PENDING,
+}));
 
 
 export const PRICES = { eightOz: "$79", sixteenOz: "$120", subscribeOff: "20%" };
@@ -201,8 +177,6 @@ export function unitCents(size: Size, subscribe: boolean): number {
 /** Any 3 items or more: 15% off the entire purchase. */
 export const BULK_MIN_ITEMS = 3;
 export const BULK_PERCENT_OFF = 15;
-/** $10 off each scent bought alongside a system. */
-export const BUNDLE_OFF_CENTS = 1000;
 /** Flat standard shipping; free when the order, after discounts, reaches $150. */
 export const FLAT_SHIPPING_CENTS = 1000;
 export const FREE_SHIPPING_CENTS = 15000;
@@ -211,9 +185,6 @@ export type PricedLine = { kind: "scent" | "system"; unitCents: number; qty: num
 
 export type BagTotals = {
   subtotalCents: number;
-  /** Scent + system pairs, each worth $10 off. */
-  bundleCount: number;
-  bundleCents: number;
   bulkEligible: boolean;
   bulkCents: number;
   /** One-time items still needed for the 15% (0 once it applies). */
@@ -223,8 +194,8 @@ export type BagTotals = {
 };
 
 /**
- * The earlier site's maths, in integer cents. It had no subscriptions, so its discounts apply to one-time
- * items only; subscription lines keep their own 20% and do not stack with these.
+ * Integer cents. The 15% applies once three one-time items are in the bag. Subscription lines keep
+ * their own 20% and do not stack with it.
  */
 export function bagTotals(lines: PricedLine[]): BagTotals {
   const once = lines.filter((l) => l.cadence === null);
@@ -235,18 +206,11 @@ export function bagTotals(lines: PricedLine[]): BagTotals {
   const bulkEligible = onceCount >= BULK_MIN_ITEMS;
   const bulkCents = bulkEligible ? Math.round((onceCents * BULK_PERCENT_OFF) / 100) : 0;
 
-  const systems = once.filter((l) => l.kind === "system").reduce((n, l) => n + l.qty, 0);
-  const scents = once.filter((l) => l.kind === "scent").reduce((n, l) => n + l.qty, 0);
-  const bundleCount = Math.min(systems, scents);
-  const bundleCents = bundleCount * BUNDLE_OFF_CENTS;
-
-  const payable = Math.max(0, subtotalCents - bulkCents - bundleCents);
+  const payable = Math.max(0, subtotalCents - bulkCents);
   const shippingCents = lines.length === 0 || payable >= FREE_SHIPPING_CENTS ? 0 : FLAT_SHIPPING_CENTS;
 
   return {
     subtotalCents,
-    bundleCount,
-    bundleCents,
     bulkEligible,
     bulkCents,
     itemsToBulk: Math.max(0, BULK_MIN_ITEMS - onceCount),
@@ -262,11 +226,14 @@ export function formatCents(cents: number): string {
 }
 
 export const ALL_SCENTS: DraftScent[] = [...BOUTIQUE, ...ESSENTIALS];
-/** Slug shared with the API, bag lines and bottle photos: `boutique-no-01`. */
-export const scentId = (s: DraftScent) => `${s.collection.toLowerCase()}-no-${s.number}`;
-export const scentName = (s: DraftScent) => `${s.collection} No. ${s.number}`;
-/** What every scent product is. The collection lives in the name. */
-export const SCENT_TYPE = "Fragrance refill";
+/** Boutique keeps the earlier slugs (`airone-no-1`) so the bottle photos still match. */
+export const scentId = (s: DraftScent) =>
+  s.collection === "Essentials" ? `airone-essential-no-${s.number}` : `airone-no-${s.number}`;
+export const scentName = (s: DraftScent) =>
+  `Aironé ${s.collection === "Boutique" ? "Boutique" : "Essential"} No. ${s.number}`;
+/** What a scent product is, named for its line. */
+export const scentType = (s: DraftScent) =>
+  s.collection === "Boutique" ? "Boutique fragrance refill" : "Essential fragrance refill";
 
 /* ---- The System: diffusers (from the earlier site) ---- */
 
@@ -275,75 +242,146 @@ export type DraftSystem = {
   name: string;
   type: string;
   description: string;
-  /** Where it reaches, as the earlier site states it. Empty where it gave no figure. */
+  /** Where it reaches, in words. Exact square footage stays off until the figures are confirmed. */
   coverage: string;
   tankMl: number;
-  /** The refill bottle size this system takes. */
+  /** The refill bottle size we suggest for this system. */
   refill: Size;
   priceCents: number;
-  preOrder: boolean;
+  /** How it is powered. Empty until the figure is confirmed. */
+  power: string;
+  /** Where it is meant to sit. */
+  placement: string;
+  /** Which way the fragrance leaves the machine. */
+  direction: string;
+  /** Whether the machine has its own light. */
+  light: "Yes" | "No";
+  /** Whether it can connect to the HVAC. */
+  hvac: "Yes" | "No";
   image: string;
+  /** Cutouts sit inside the frame. Lifestyle photos fill it. */
+  fit: "cover" | "contain";
+  /** Shown when the machine is opened. */
+  facts: string[];
 };
+
+const CARE = "Clean the canister with isopropyl alcohol. Water will not clean it.";
+const APP = "Works with the Aironé app.";
 
 export const SYSTEMS: DraftSystem[] = [
   {
     id: "essential",
     name: "Aironé Essential",
-    type: "Personal Nebulizing Diffuser",
-    description: "Compact, waterless scent diffuser for personal spaces.",
-    coverage: "Bedrooms, studies, personal spaces",
+    type: "Compact cold-air diffuser",
+    description: "Replaceable batteries, with the fragrance sent forward. Compact, for smaller spaces where a cord should stay out of sight.",
+    coverage: "Smaller spaces",
     tankMl: 400,
     refill: "8oz",
     priceCents: 9900,
-    preOrder: true,
+    power: "Wireless, replaceable batteries",
+    placement: "Compact standalone",
+    direction: "Forward",
+    light: "No",
+    hvac: "No",
     image: "/airone/system-essential.jpg",
+    fit: "cover",
+    facts: [
+      APP,
+      "Wireless, with replaceable batteries.",
+      "The fragrance is sent forward, so the machine can be aimed out into the space.",
+      "A compact standalone design, for smaller spaces where a cord should stay out of sight.",
+      "The canister holds 400 ml. The 8 oz bottle is the size we suggest.",
+      "It does the same job as the Studio. The difference is the battery and the direction of the fragrance.",
+      CARE,
+    ],
   },
   {
     id: "studio",
     name: "Aironé Studio",
-    type: "Desktop Diffuser",
-    description: "Refined desktop diffuser with precision atomization.",
-    coverage: "Rooms up to 800 sq ft",
+    type: "Compact cold-air diffuser",
+    description: "A rechargeable battery and an integrated light. The fragrance is sent upward.",
+    coverage: "Smaller spaces",
     tankMl: 120,
     refill: "8oz",
-    priceCents: 12900,
-    preOrder: false,
-    image: "/airone/system-studio.jpg",
+    priceCents: 9900,
+    power: "Wireless, rechargeable battery",
+    placement: "Compact standalone",
+    direction: "Upward",
+    light: "Yes",
+    hvac: "No",
+    image: "/airone/system-studio-tube.jpg",
+    fit: "cover",
+    facts: [
+      APP,
+      "Wireless, with a rechargeable battery.",
+      "An integrated light.",
+      "The fragrance is sent upward.",
+      "A compact standalone design.",
+      "The canister holds 120 ml. The 8 oz bottle is the size we suggest, and it is more than one fill.",
+      "It does the same job as the Essential. The difference is the battery, the light, and the direction of the fragrance.",
+      CARE,
+    ],
   },
   {
     id: "home",
     name: "Aironé Home",
-    type: "Whole-Home HVAC Diffuser",
-    description: "High performance HVAC scent system for the whole home.",
-    coverage: "Up to 8,000 sq ft",
+    type: "Standalone or HVAC diffuser",
+    description: "Stands on its own, or connects to the HVAC so the fragrance moves through the home. The same coverage as the Estate.",
+    coverage: "Same as the Estate",
     tankMl: 1000,
     refill: "16oz",
-    priceCents: 29900,
-    preOrder: true,
-    image: "/airone/system-home.jpg",
+    priceCents: 24900,
+    power: "",
+    placement: "Floor, stand, table, or platform",
+    direction: "Into the room, or through the HVAC",
+    light: "No",
+    hvac: "Yes",
+    image: "/airone/system-studio-marble.jpg",
+    fit: "cover",
+    facts: [
+      APP,
+      "Stands on its own, or connects to the HVAC.",
+      "The HVAC connection carries the fragrance through the home.",
+      "Sits on the floor, or on a small stand, a table, or a raised platform.",
+      "The canister holds 1,000 ml. The 16 oz bottle is the size we suggest, and one bottle is about half a fill.",
+      "Home and Estate cover the same space.",
+      CARE,
+    ],
   },
   {
     id: "estate",
     name: "Aironé Estate",
-    type: "Lobby & Estate Aroma Tower",
-    description: "Floor-standing aroma tower for estates and grand entryways.",
-    coverage: "Up to 3,000 sq ft",
+    type: "Floor-standing cold-air diffuser",
+    description: "A taller standalone machine that sits on the floor and sends the fragrance out at 45 degrees. The same coverage as the Home.",
+    coverage: "Same as the Home",
     tankMl: 1000,
     refill: "16oz",
-    priceCents: 34900,
-    preOrder: true,
+    priceCents: 24900,
+    power: "",
+    placement: "On the floor, no stand",
+    direction: "45 degrees, from a corner",
+    light: "No",
+    hvac: "No",
     image: "/airone/system-estate.jpg",
+    fit: "cover",
+    facts: [
+      APP,
+      "A standalone machine. It sits on the floor, and it needs no stand or platform.",
+      "The taller shape is part of the room.",
+      "The fragrance leaves at 45 degrees, suited to a corner so it is directed out into the room.",
+      "The canister holds 1,000 ml, the same size as the Home. The 16 oz bottle is the size we suggest, and one bottle is about half a fill.",
+      "Estate and Home cover the same space.",
+      CARE,
+    ],
   },
 ];
-
-export const PRE_ORDER_NOTE = "Pre-order: paid today, ships as soon as it is back in stock.";
 
 /* ---- The scent quiz (questions and scoring from the earlier site) ---- */
 
 export type QuizOption = {
   label: string;
   sub: string;
-  /** Points toward a scent, keyed by its slug (`boutique-no-01`). Numbers collide across collections. */
+  /** Points toward a scent, keyed by its slug (`airone-no-1`). */
   scores: Record<string, number>;
   system?: "small" | "large";
 };
@@ -353,20 +391,20 @@ export const QUIZ: { id: string; question: string; options: QuizOption[] }[] = [
     id: "space",
     question: "Which room are you scenting first?",
     options: [
-      { label: "Entryway or living room", sub: "The first impression", scores: { "boutique-no-01": 3, "essentials-no-03": 1 }, system: "large" },
-      { label: "Office or library", sub: "Focus and quiet", scores: { "boutique-no-05": 3, "boutique-no-03": 1 }, system: "small" },
-      { label: "Bedroom or primary suite", sub: "Wind-down", scores: { "boutique-no-06": 2, "boutique-no-03": 1 }, system: "small" },
-      { label: "Bathroom or guest space", sub: "Fresh and clean", scores: { "essentials-no-01": 3, "essentials-no-04": 1 }, system: "small" },
+      { label: "Entryway or living room", sub: "The first impression", scores: { "airone-no-1": 3, "airone-no-3": 1 }, system: "large" },
+      { label: "Office or library", sub: "Focus and quiet", scores: { "airone-no-2": 3 }, system: "small" },
+      { label: "Bedroom or primary suite", sub: "Wind-down", scores: { "airone-no-3": 2, "airone-no-2": 1 }, system: "small" },
+      { label: "Bathroom or guest space", sub: "Fresh and clean", scores: { "airone-no-4": 3 }, system: "small" },
     ],
   },
   {
     id: "mood",
     question: "How should the room feel when someone walks in?",
     options: [
-      { label: "Polished and modern", sub: "Boutique hotel energy", scores: { "boutique-no-01": 3 } },
-      { label: "Warm and grounded", sub: "Woods, leather, calm", scores: { "boutique-no-03": 3, "boutique-no-04": 1 } },
-      { label: "Rich and memorable", sub: "The one guests ask about", scores: { "essentials-no-03": 3, "boutique-no-04": 1 } },
-      { label: "Light and airy", sub: "Coastal and relaxed", scores: { "essentials-no-04": 3, "boutique-no-02": 1 } },
+      { label: "Polished and modern", sub: "Boutique hotel energy", scores: { "airone-no-1": 3 } },
+      { label: "Warm and grounded", sub: "Woods, leather, calm", scores: { "airone-no-2": 3 } },
+      { label: "Rich and memorable", sub: "The one guests ask about", scores: { "airone-no-3": 3 } },
+      { label: "Light and airy", sub: "Coastal and relaxed", scores: { "airone-no-4": 3 } },
     ],
   },
   {
@@ -387,11 +425,11 @@ export function quizResult(answers: QuizOption[]): { scent: DraftScent; size: Si
   for (const answer of answers) {
     for (const [number, points] of Object.entries(answer.scores)) totals[number] = (totals[number] ?? 0) + points;
   }
-  const best = Object.entries(totals).sort((x, y) => y[1] - x[1])[0]?.[0] ?? "boutique-no-01";
+  const best = Object.entries(totals).sort((x, y) => y[1] - x[1])[0]?.[0] ?? "airone-no-1";
   const large = answers.filter((x) => x.system === "large").length > answers.filter((x) => x.system === "small").length;
   const size: Size = large ? "16oz" : "8oz";
   return {
-    scent: ALL_SCENTS.find((b) => scentId(b) === best) ?? BOUTIQUE[0],
+    scent: ALL_SCENTS.find((b) => scentId(b) === best) ?? SIGNATURE[0],
     size,
     systems: SYSTEMS.filter((sys) => sys.refill === size),
   };
@@ -407,17 +445,17 @@ export const STORY = {
     {
       n: "01",
       title: "The Discovery",
-      body: "Aironé began in an unexpected place: real estate. As a home flipper, I spent years walking through properties that were staged beautifully but felt forgettable once you left. That's when I realized scent wasn't just an accessory. It was a memory trigger.",
+      body: "Aironé began in real estate. I spent years walking through houses that were staged carefully and easy to forget once you left. What people remembered was how the house smelled.",
     },
     {
       n: "02",
       title: "The Evolution",
-      body: "What started as a tool for real estate quickly grew into something more. Business owners began asking how they could create that same feeling in their spaces, places where first impressions, comfort, and atmosphere matter.",
+      body: "What began in those houses spread from there. People who kept shops and offices wanted the same thing in their rooms.",
     },
     {
       n: "03",
       title: "The Mission",
-      body: "At its core, Aironé isn't about selling diffusers. It's about helping spaces leave a lasting impression.",
+      body: "The room is what should stay with someone after they leave.",
     },
   ],
   images: { room: "/airone/story-room.jpg", pour: "/airone/story-pour.jpg" },
@@ -425,7 +463,7 @@ export const STORY = {
 
 export const NEWSLETTER = {
   eyebrow: "The Aironé List",
-  body: "One email or two a month, no more. First access to new fragrances and systems, restock alerts, subscriber-only offers, and short notes on how to scent a space well. Unsubscribe in one click, any time. We never share your email.",
+  body: "One email or two a month, no more. A note when a fragrance or a machine is new, when something is back, and a short word on how to scent a space. Unsubscribe in one click, any time. We never share your email.",
 };
 
 export const INSTAGRAM_URL = "https://www.instagram.com/airone_collection";
@@ -434,19 +472,19 @@ export const INSTAGRAM_URL = "https://www.instagram.com/airone_collection";
 export const QUESTIONS = [
   {
     q: "Do I need an account to check out?",
-    a: "No. Checkout never needs one. An account holds your orders, one-tap reorder and your subscription.",
+    a: "No. Checkout does not need one. An account keeps your orders and your subscription.",
   },
   {
     q: "How do subscriptions work?",
-    a: "Refills arrive every 30, 45 or 60 days at 20% off. Swap the scent, skip a month, pause or move the date from your account.",
+    a: "A refill arrives every 30, 45, or 60 days, at 20% off. Change the scent, skip a delivery, or pause from your account.",
   },
   {
-    q: "Which refill fits which system?",
-    a: "Every scent comes in 8 oz ($79) or 16 oz ($120), poured from the same oil. The 8 oz refills Essential and Studio; the 16 oz refills Home and Estate.",
+    q: "Which bottle fits which machine?",
+    a: "Every scent comes in 8 oz ($79, 237 ml) or 16 oz ($120, 473 ml), from the same oil. The 8 oz bottle is the size we suggest for the Essential, whose canister holds 400 ml, and the Studio, whose canister holds 120 ml, so an 8 oz bottle is more than one fill. The 16 oz bottle is the size we suggest for the Home and the Estate. Each of those canisters holds 1,000 ml, so one 16 oz bottle is about half a fill. An 8 oz bottle will not fill the Home or Estate canister. It can still be used there.",
   },
   {
     q: "What does shipping cost?",
-    a: "Standard shipping is a flat $10, and orders of $150 or more ship free. Delivery within Bell County, Texas is complimentary.",
+    a: "Shipping is $10. Orders of $150 or more ship free.",
   },
   {
     q: "I bought as a guest. Where is my order?",

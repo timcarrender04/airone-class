@@ -31,9 +31,13 @@ services:
     image: airone-frontend
     container_name: airone-frontend
     restart: unless-stopped
+    extra_hosts:
+      # The API runs on the host. localhost inside this container is not that process.
+      - "host.docker.internal:host-gateway"
     environment:
       # See frontend/dev-cache.cjs. Stops Cloudflare caching dev chunks for four hours.
       NODE_OPTIONS: --require=./dev-cache.cjs
+      API_URL: http://host.docker.internal:4000
     ports:
       - "127.0.0.1:3000:3100"
     volumes:

@@ -17,6 +17,9 @@ const owner = await ensureStaffUser(db, auth, {
   name: "Owner",
   role: "owner",
 });
-await seedOpeningBalances(db, owner.id);
+// The opening balance is placeholder stock. The ledger is append-only, so production
+// starts empty and real oil is received through the admin.
+const withStock = env.NODE_ENV !== "production";
+if (withStock) await seedOpeningBalances(db, owner.id);
 await pool.end();
-console.log(`Seeded catalog, opening balances and owner ${owner.email}.`);
+console.log(`Seeded catalog${withStock ? ", opening balances" : ""} and owner ${owner.email}.`);

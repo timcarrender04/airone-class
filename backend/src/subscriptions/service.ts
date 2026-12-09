@@ -4,6 +4,7 @@ import type { PaymentGateway } from "../checkout/gateway.js";
 import { CHECKOUT_HOLD_MINUTES } from "../checkout/routes.js";
 import type { Db, Tx } from "../db/client.js";
 import { orderItems, orders, subscriptions, user, variants } from "../db/schema.js";
+import { enqueueOrderEmail } from "../email/orders.js";
 import type { Env } from "../env.js";
 import { fromTenths, mlForLine, toTenths } from "../inventory/maths.js";
 import {
@@ -86,7 +87,7 @@ export async function startSubscription(
       customerId,
       priceLookupKey: lookupKeyFor(variant.fragrance.slug, variant.sizeLabel, input.cadenceDays),
       quantity: input.quantity,
-      successUrl: `${env.STOREFRONT_URL}/account/subscriptions?started=${sub.id}`,
+      successUrl: `${env.STOREFRONT_URL}/account?started=${sub.id}`,
       cancelUrl: `${env.STOREFRONT_URL}/fragrances/${variant.fragrance.slug}`,
       expiresAt: new Date(Date.now() + CHECKOUT_HOLD_MINUTES * 60_000),
     });
@@ -171,6 +172,7 @@ export async function recordShipment(
     mlConsumed: sub.mlPerShipment,
   });
   await commitSubscriptionShipment(tx, sub, order!.id);
+  if (input.email) await enqueueOrderEmail(tx, { orderId: order!.id, kind: "confirmation", dedupeKey: "paid" });
 
   // Keep exactly one future shipment held, unless the customer is leaving at period end.
   const heldAfter = Math.max(toTenths(sub.heldMl) - toTenths(sub.mlPerShipment), 0);
@@ -328,4 +330,147 @@ export async function updateShippingAddress(db: Db, actor: Actor, id: string, in
     .where(eq(subscriptions.id, sub.id))
     .returning();
   return updated!;
+}
+
+type SubscriptionSnapshot = {
+  variantId: string;
+  poolId: string;
+  description: string;
+  cadenceDays: number;
+  unitPriceCents: number;
+  mlPerShipment: number;
+  heldMl: number;
+};
+
+/** How many shipments the current hold covers: two before the first bottle, one after. */
+function shipmentsHeld(sub: { heldMl: number; mlPerShipment: number }) {
+  const unit = toTenths(sub.mlPerShipment);
+  const held = toTenths(sub.heldMl);
+  if (unit <= 0 || held <= 0) return 1;
+  return Math.min(2, Math.max(1, Math.round(held / unit)));
+}
+
+/** Put the previous fragrance and hold back after the payment provider refuses the price change. */
+async function restoreSubscription(db: Db, id: string, previous: SubscriptionSnapshot) {
+  await db.transaction(async (tx) => {
+    const locked = await lockSubscription(tx, id);
+    if (!locked) return;
+    await lockPools(tx, [...new Set([locked.poolId, previous.poolId])]);
+    await releaseSubscriptionHold(tx, locked, "Price change failed");
+    await tx
+      .update(subscriptions)
+      .set({
+        variantId: previous.variantId,
+        poolId: previous.poolId,
+        description: previous.description,
+        cadenceDays: previous.cadenceDays,
+        unitPriceCents: previous.unitPriceCents,
+        mlPerShipment: previous.mlPerShipment,
+      })
+      .where(eq(subscriptions.id, id));
+    if (toTenths(previous.heldMl) > 0) {
+      await reserveForSubscription(tx, { id, poolId: previous.poolId }, previous.heldMl, true);
+    }
+  });
+}
+
+/**
+ * Change the fragrance, the size, or how often it ships. The new fragrance must
+ * have two shipments free. The hold moves with the subscription. If the payment
+ * provider rejects the new price, the hold goes back where it was.
+ */
+export async function changeSubscription(
+  db: Db,
+  gateway: PaymentGateway,
+  actor: Actor,
+  id: string,
+  input: { variantId: string; cadenceDays: CadenceDays },
+) {
+  const sub = await ownSubscription(db, actor, id);
+  if (sub.status !== "active" || !sub.stripeSubscriptionId) {
+    throw new SubscriptionError(409, "not_active", "Only an active subscription can be changed");
+  }
+  if (sub.cancelAtPeriodEnd) throw new SubscriptionError(409, "cancelling", "This subscription is already ending");
+  if (sub.pausedAt) throw new SubscriptionError(409, "paused", "This subscription is paused");
+
+  const variant = await db.query.variants.findFirst({
+    where: eq(variants.id, input.variantId),
+    with: { fragrance: { with: { collection: true, pool: true } } },
+  });
+  const pool = variant?.fragrance.pool;
+  if (!variant || !variant.active || variant.fragrance.status !== "active" || !pool) {
+    throw new SubscriptionError(404, "not_available", "That item is not available");
+  }
+
+  const sameVariant = variant.id === sub.variantId;
+  if (sameVariant && input.cadenceDays === sub.cadenceDays) {
+    throw new SubscriptionError(409, "no_change", "That is already this subscription");
+  }
+
+  const mlPerShipment = mlForLine(variant.volumeMl, sub.quantity, await getFillLossPct(db));
+  const description = `${fragranceLabel(variant.fragrance.collection.name, variant.fragrance.number)} · ${variant.sizeLabel}`;
+  const unitPriceCents = subscriptionPriceCents(variant.priceCents);
+  const previous: SubscriptionSnapshot = {
+    variantId: sub.variantId,
+    poolId: sub.poolId,
+    description: sub.description,
+    cadenceDays: sub.cadenceDays,
+    unitPriceCents: sub.unitPriceCents,
+    mlPerShipment: sub.mlPerShipment,
+    heldMl: sub.heldMl,
+  };
+
+  if (!sameVariant) {
+    try {
+      await db.transaction(async (tx) => {
+        const locked = await lockSubscription(tx, sub.id);
+        if (!locked || locked.status !== "active" || locked.pausedAt || locked.cancelAtPeriodEnd) {
+          throw new SubscriptionError(409, "not_active", "Only an active subscription can be changed");
+        }
+        previous.heldMl = locked.heldMl;
+        previous.mlPerShipment = locked.mlPerShipment;
+        const pools = await lockPools(tx, [...new Set([locked.poolId, pool.id])]);
+        const target = pools.find((p) => p.id === pool.id);
+        const samePool = locked.poolId === pool.id;
+        const available =
+          toTenths(target?.onHandMl ?? 0) - toTenths(target?.reservedMl ?? 0) + (samePool ? toTenths(locked.heldMl) : 0);
+        if (toTenths(mlPerShipment) * 2 > available) {
+          throw new SubscriptionError(409, "subscription_full", "This fragrance is fully subscribed in that size right now");
+        }
+        const holdMl = fromTenths(toTenths(mlPerShipment) * shipmentsHeld(locked));
+        await releaseSubscriptionHold(tx, locked, "Subscription changed");
+        await tx
+          .update(subscriptions)
+          .set({
+            variantId: variant.id,
+            poolId: pool.id,
+            description,
+            cadenceDays: input.cadenceDays,
+            unitPriceCents,
+            mlPerShipment,
+          })
+          .where(eq(subscriptions.id, locked.id));
+        await reserveForSubscription(tx, { id: locked.id, poolId: pool.id }, holdMl, false);
+      });
+    } catch (err) {
+      if (err instanceof InsufficientOilError) {
+        throw new SubscriptionError(409, "subscription_full", "This fragrance is fully subscribed in that size right now");
+      }
+      throw err;
+    }
+  } else {
+    await db.update(subscriptions).set({ cadenceDays: input.cadenceDays }).where(eq(subscriptions.id, sub.id));
+  }
+
+  try {
+    await gateway.changeSubscriptionPrice(
+      sub.stripeSubscriptionId,
+      lookupKeyFor(variant.fragrance.slug, variant.sizeLabel, input.cadenceDays),
+    );
+  } catch {
+    await restoreSubscription(db, sub.id, previous);
+    throw new SubscriptionError(502, "price_change_failed", "The subscription could not be changed.");
+  }
+
+  return ownSubscription(db, actor, id);
 }

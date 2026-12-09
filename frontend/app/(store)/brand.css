@@ -49,7 +49,8 @@
   line-height: 1.5;
   letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  /* clip does not create a scroll container, so the sticky header can stay on screen. */
+  overflow-x: clip;
 }
 
 .airone-draft .display {
