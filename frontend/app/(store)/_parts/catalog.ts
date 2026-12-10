@@ -242,13 +242,19 @@ export type DraftSystem = {
   name: string;
   type: string;
   description: string;
-  /** Where it reaches, in words. Exact square footage stays off until the figures are confirmed. */
+  /** Manufacturer-rated coverage, in square feet. */
   coverage: string;
+  /** Manufacturer-rated volume, in cubic feet. */
+  volume: string;
+  /** Rooms the machine is meant for. */
+  room: string;
   tankMl: number;
+  /** Oil capacity, millilitres and US fluid ounces. */
+  capacity: string;
   /** The refill bottle size we suggest for this system. */
   refill: Size;
   priceCents: number;
-  /** How it is powered. Empty until the figure is confirmed. */
+  /** How it is powered, in words a customer can use. */
   power: string;
   /** Where it is meant to sit. */
   placement: string;
@@ -256,12 +262,20 @@ export type DraftSystem = {
   direction: string;
   /** Whether the machine has its own light. */
   light: "Yes" | "No";
-  /** Whether it can connect to the HVAC. */
-  hvac: "Yes" | "No";
+  dimensions: string;
+  material: string;
+  finish: string;
+  electrical: string;
+  watts: string;
+  weight: string;
+  /** Oil use, grams per hour. */
+  oilUse: string;
+  /** Supplier noise figure, when the sheet gives one. */
+  noise?: string;
   image: string;
   /** Cutouts sit inside the frame. Lifestyle photos fill it. */
   fit: "cover" | "contain";
-  /** Shown when the machine is opened. */
+  /** Shown when the machine is opened, after the specification list. */
   facts: string[];
 };
 
@@ -273,25 +287,34 @@ export const SYSTEMS: DraftSystem[] = [
     id: "essential",
     name: "Aironé Essential",
     type: "Compact cold-air diffuser",
-    description: "Replaceable batteries, with the fragrance sent forward. Compact, for smaller spaces where a cord should stay out of sight.",
-    coverage: "Smaller spaces",
+    description: "Discreet, everyday fragrance for smaller spaces with flexible cordless placement.",
+    coverage: "1,722 sq ft",
+    volume: "16,951 cu ft",
+    room: "Bedrooms, bathrooms, and offices",
     tankMl: 400,
+    capacity: "400 ml / 13.5 oz",
     refill: "8oz",
     priceCents: 9900,
-    power: "Wireless, replaceable batteries",
-    placement: "Compact standalone",
+    power: "Battery or 5V USB-C. Batteries and cable not included",
+    placement: "Wall or surface",
     direction: "Forward",
     light: "No",
-    hvac: "No",
+    dimensions: "6.3 × 3.2 × 7.8 in",
+    material: "PP",
+    finish: "Black",
+    electrical: "5V, 1A",
+    watts: "1.4 W",
+    weight: "1.2 lb",
+    oilUse: "0.4–1.2 g/h",
+    noise: "Up to 55 dB",
     image: "/airone/system-essential.jpg",
     fit: "cover",
     facts: [
       APP,
-      "Wireless, with replaceable batteries.",
+      "Battery operation or 5V USB-C. Batteries and the USB-C cable are not included.",
       "The fragrance is sent forward, so the machine can be aimed out into the space.",
-      "A compact standalone design, for smaller spaces where a cord should stay out of sight.",
       "The canister holds 400 ml. The 8 oz bottle is the size we suggest.",
-      "It does the same job as the Studio. The difference is the battery and the direction of the fragrance.",
+      "It does the same job as the Studio. The difference is the battery, the light, and the direction of the fragrance.",
       CARE,
     ],
   },
@@ -299,24 +322,32 @@ export const SYSTEMS: DraftSystem[] = [
     id: "studio",
     name: "Aironé Studio",
     type: "Compact cold-air diffuser",
-    description: "A rechargeable battery and an integrated light. The fragrance is sent upward.",
-    coverage: "Smaller spaces",
+    description: "A refined cordless diffuser with integrated lighting, designed to complement personal spaces.",
+    coverage: "1,076 sq ft",
+    volume: "10,594 cu ft",
+    room: "Bedrooms, desks, and smaller lounges",
     tankMl: 120,
+    capacity: "120 ml / 4.1 oz",
     refill: "8oz",
     priceCents: 9900,
-    power: "Wireless, rechargeable battery",
-    placement: "Compact standalone",
+    power: "Rechargeable battery, 12V. Cable included",
+    placement: "Tabletop",
     direction: "Upward",
     light: "Yes",
-    hvac: "No",
+    dimensions: "4.6 in diameter × 13.5 in",
+    material: "Aluminum",
+    finish: "Gold",
+    electrical: "12V DC, 2A",
+    watts: "6 W",
+    weight: "3.0 lb",
+    oilUse: "0.05–0.72 g/h",
     image: "/airone/system-studio-tube.jpg",
     fit: "cover",
     facts: [
       APP,
-      "Wireless, with a rechargeable battery.",
+      "Rechargeable battery and 12V input. The power cable is included.",
       "An integrated light.",
       "The fragrance is sent upward.",
-      "A compact standalone design.",
       "The canister holds 120 ml. The 8 oz bottle is the size we suggest, and it is more than one fill.",
       "It does the same job as the Essential. The difference is the battery, the light, and the direction of the fragrance.",
       CARE,
@@ -325,26 +356,34 @@ export const SYSTEMS: DraftSystem[] = [
   {
     id: "home",
     name: "Aironé Home",
-    type: "Standalone or HVAC diffuser",
-    description: "Stands on its own, or connects to the HVAC so the fragrance moves through the home. The same coverage as the Estate.",
-    coverage: "Same as the Estate",
+    type: "Compact cold-air diffuser",
+    description: "Powerful fragrance diffusion in a compact format that fits naturally into your space.",
+    coverage: "18,298 sq ft",
+    volume: "180,104 cu ft",
+    room: "Open living areas, offices, and reception spaces",
     tankMl: 1000,
+    capacity: "1,000 ml / 33.8 oz",
     refill: "16oz",
     priceCents: 24900,
-    power: "",
-    placement: "Floor, stand, table, or platform",
-    direction: "Into the room, or through the HVAC",
+    power: "12V DC. Cable included",
+    placement: "Floor or elevated platform",
+    direction: "Upward",
     light: "No",
-    hvac: "Yes",
+    dimensions: "8.7 × 9.6 × 4.4 in",
+    material: "Glass, stainless steel, and PP",
+    finish: "Black or silver",
+    electrical: "12V DC",
+    watts: "10.6 W",
+    weight: "7.5 lb",
+    oilUse: "0.4–8 g/h",
     image: "/airone/system-studio-marble.jpg",
     fit: "cover",
     facts: [
       APP,
-      "Stands on its own, or connects to the HVAC.",
-      "The HVAC connection carries the fragrance through the home.",
-      "Sits on the floor, or on a small stand, a table, or a raised platform.",
+      "12V DC. The power cable is included.",
+      "Sits on the floor or on an elevated platform. The fragrance is sent upward.",
       "The canister holds 1,000 ml. The 16 oz bottle is the size we suggest, and one bottle is about half a fill.",
-      "Home and Estate cover the same space.",
+      "Home and Estate differ by form and by the direction of the fragrance.",
       CARE,
     ],
   },
@@ -352,25 +391,33 @@ export const SYSTEMS: DraftSystem[] = [
     id: "estate",
     name: "Aironé Estate",
     type: "Floor-standing cold-air diffuser",
-    description: "A taller standalone machine that sits on the floor and sends the fragrance out at 45 degrees. The same coverage as the Home.",
-    coverage: "Same as the Home",
+    description: "Elevated fragrance diffusion for expansive interiors, designed to stand directly on the floor.",
+    coverage: "9,700 sq ft",
+    volume: "95,500 cu ft",
+    room: "Open living areas, large entryways, and lobbies",
     tankMl: 1000,
+    capacity: "1,000 ml / 33.8 oz",
     refill: "16oz",
     priceCents: 24900,
-    power: "",
-    placement: "On the floor, no stand",
-    direction: "45 degrees, from a corner",
+    power: "12V DC. Cable included",
+    placement: "Floor or corner",
+    direction: "45 degrees",
     light: "No",
-    hvac: "No",
+    dimensions: "7.7 × 5.9 × 23 in",
+    material: "Glass and stainless steel",
+    finish: "Gold or black",
+    electrical: "12V DC, 2A",
+    watts: "11 W",
+    weight: "7.9 lb",
+    oilUse: "0.13–5.0 g/h",
     image: "/airone/system-estate.jpg",
     fit: "cover",
     facts: [
       APP,
-      "A standalone machine. It sits on the floor, and it needs no stand or platform.",
-      "The taller shape is part of the room.",
-      "The fragrance leaves at 45 degrees, suited to a corner so it is directed out into the room.",
-      "The canister holds 1,000 ml, the same size as the Home. The 16 oz bottle is the size we suggest, and one bottle is about half a fill.",
-      "Estate and Home cover the same space.",
+      "12V DC. The power cable is included.",
+      "It stands on the floor, in a corner. The fragrance leaves at 45 degrees.",
+      "The canister holds 1,000 ml. The 16 oz bottle is the size we suggest, and one bottle is about half a fill.",
+      "Estate and Home differ by form and by the direction of the fragrance.",
       CARE,
     ],
   },
@@ -413,7 +460,7 @@ export const QUIZ: { id: string; question: string; options: QuizOption[] }[] = [
     options: [
       { label: "A single room", sub: "Up to 800 sq ft", scores: {}, system: "small" },
       { label: "A few connected rooms", sub: "Open concept living", scores: {}, system: "small" },
-      { label: "The whole home", sub: "Through the HVAC", scores: {}, system: "large" },
+      { label: "The whole home", sub: "Large open interiors", scores: {}, system: "large" },
       { label: "A lobby or large estate", sub: "Commercial scale", scores: {}, system: "large" },
     ],
   },

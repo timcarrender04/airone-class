@@ -175,6 +175,9 @@ export function Choices() {
                 </p>
                 <div className="mt-10">
                   <SystemChart />
+                  <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-[var(--lab-grey)]">
+                    Coverage figures are manufacturer-rated. Coverage varies with airflow, ceiling height, layout, fragrance and diffuser settings.
+                  </p>
                 </div>
                 <div className="lab-grid mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                   {SYSTEMS.map((system) => (

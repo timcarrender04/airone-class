@@ -149,13 +149,13 @@ export function ScentTile({ scent, withButton = false }: { scent: DraftScent; wi
 }
 
 const CHART_ROWS: { label: string; cell: (system: DraftSystem) => string }[] = [
-  { label: "Square footage", cell: (system) => system.coverage },
-  { label: "Tank", cell: (system) => `${system.tankMl.toLocaleString("en-US")} ml` },
-  { label: "Power source", cell: (system) => system.power },
+  { label: "Rated coverage", cell: (system) => system.coverage },
+  { label: "Room", cell: (system) => system.room },
   { label: "Placement", cell: (system) => system.placement },
+  { label: "Power source", cell: (system) => system.power },
+  { label: "Capacity", cell: (system) => system.capacity },
   { label: "Fragrance direction", cell: (system) => system.direction },
   { label: "Integrated light", cell: (system) => system.light },
-  { label: "HVAC", cell: (system) => system.hvac },
   { label: "Price", cell: (system) => formatCents(system.priceCents) },
 ];
 
@@ -163,7 +163,7 @@ function chartValue(system: DraftSystem, row: (typeof CHART_ROWS)[number]) {
   return row.cell(system) || "—";
 }
 
-/** A short chart for choosing a machine. A blank cell is a figure that is not confirmed yet. */
+/** A short chart for choosing a machine. Coverage figures are manufacturer-rated. */
 export function SystemChart() {
   return (
     <>
@@ -193,7 +193,7 @@ export function SystemChart() {
                 <span className="sr-only">Specification</span>
               </th>
               {SYSTEMS.map((system) => (
-                <th key={system.id} scope="col" className="lab-title min-w-36 px-3 py-3 text-[13px] font-normal">
+                <th key={system.id} scope="col" className="lab-title min-w-44 px-3 py-3 text-[13px] font-normal">
                   {system.name.replace("Aironé ", "")}
                 </th>
               ))}
@@ -206,7 +206,7 @@ export function SystemChart() {
                   {row.label}
                 </th>
                 {SYSTEMS.map((system) => (
-                  <td key={system.id} className="min-w-36 px-3 py-3 text-[14px] leading-snug">
+                  <td key={system.id} className="min-w-44 px-3 py-3 text-[14px] leading-snug">
                     {chartValue(system, row)}
                   </td>
                 ))}
@@ -219,10 +219,30 @@ export function SystemChart() {
   );
 }
 
+const CARD_ROWS: { label: string; cell: (system: DraftSystem) => string }[] = [
+  { label: "Manufacturer-rated coverage", cell: (system) => system.coverage },
+  { label: "Ideal spaces", cell: (system) => system.room },
+  { label: "Power source", cell: (system) => system.power },
+  { label: "Oil capacity", cell: (system) => system.capacity },
+];
+
+function specRows(system: DraftSystem): { label: string; value: string }[] {
+  return [
+    { label: "Dimensions", value: system.dimensions },
+    { label: "Material", value: system.material },
+    { label: "Finish", value: system.finish },
+    { label: "Electrical", value: `${system.electrical}, ${system.watts}` },
+    { label: "Weight", value: system.weight },
+    { label: "Oil use", value: system.oilUse },
+    { label: "Rated volume", value: system.volume },
+    ...(system.noise ? [{ label: "Noise", value: system.noise }] : []),
+  ];
+}
+
 export function SystemTile({ system }: { system: DraftSystem }) {
   const { addSystem, setBagOpen } = useShop();
   const [open, setOpen] = useState(false);
-  const tank = `${system.tankMl.toLocaleString("en-US")} ml canister`;
+  const tank = `${system.capacity} canister`;
   return (
     <article className="group flex h-full flex-col bg-[var(--lab-paper)]">
       <button
@@ -242,16 +262,33 @@ export function SystemTile({ system }: { system: DraftSystem }) {
       </button>
       <div className="flex flex-col gap-1 px-4 pt-4">
         <h3 className="lab-title text-[17px]">{system.name}</h3>
-        <p className="lab-type text-[13px] text-[var(--lab-grey)]">{system.type.toLowerCase()}</p>
         <p className="mt-1 text-[14px] leading-relaxed">{system.description}</p>
-        <p className="lab-type mt-1 text-[12px] text-[var(--lab-grey)]">{tank}</p>
+        <dl className="mt-3 flex flex-col gap-2">
+          {CARD_ROWS.map((row) => (
+            <div key={row.label}>
+              <dt className="lab-type text-[12px] text-[var(--lab-grey)]">{row.label}</dt>
+              <dd className="text-[14px] leading-snug">{row.cell(system)}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
       {open && (
-        <ul className="flex flex-col gap-2 px-4 pt-3 text-[14px] leading-relaxed">
-          {system.facts.map((fact) => (
-            <li key={fact}>{fact}</li>
-          ))}
-        </ul>
+        <div className="px-4 pt-3">
+          <dl>
+            {specRows(system).map((row) => (
+              <div key={row.label} className="grid grid-cols-[6.5rem_1fr] gap-3 border-b border-[var(--lab-rule)] py-2">
+                <dt className="lab-type text-[12px] text-[var(--lab-grey)]">{row.label}</dt>
+                <dd className="text-[14px] leading-snug">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[13px] leading-relaxed text-[var(--lab-grey)]">Dimensions and weights are rounded.</p>
+          <ul className="mt-3 flex flex-col gap-2 text-[14px] leading-relaxed">
+            {system.facts.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="mt-auto flex items-center justify-between gap-3 px-4 pt-3 pb-4">
         <p className="lab-type text-[12px]">{formatCents(system.priceCents)}</p>
