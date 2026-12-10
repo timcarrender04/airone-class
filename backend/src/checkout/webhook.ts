@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import Stripe from "stripe";
 import type { Db, Tx } from "../db/client.js";
-import { orders, stripeEvents } from "../db/schema.js";
+import { orders, stripeEvents, user } from "../db/schema.js";
 import { deliverPendingEmails, enqueueOrderEmail } from "../email/orders.js";
 import type { Mailer } from "../email/mailer.js";
 import { commitSale, releaseReservation } from "../inventory/service.js";
@@ -162,6 +162,10 @@ export async function handleStripeEvent(db: Db, event: Stripe.Event) {
         .where(eq(orders.id, order.id));
       const email = session.customer_details?.email ?? order.email;
       if (email) await enqueueOrderEmail(tx, { orderId: order.id, kind: "confirmation", dedupeKey: "paid" });
+      const ship = shippingOf(session);
+      if (order.userId && ship.address) {
+        await tx.update(user).set({ shippingName: ship.name, shippingAddress: ship.address }).where(eq(user.id, order.userId));
+      }
       return "paid" as const;
     }
 

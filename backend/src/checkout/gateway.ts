@@ -1,10 +1,26 @@
 import Stripe from "stripe";
 
+/** A US address the customer saved on their account. Checkout prefills its shipping form from this. */
+export interface ProfileShipping {
+  name: string;
+  address: {
+    line1: string;
+    line2?: string | null;
+    city: string;
+    state: string;
+    postal_code: string;
+    country: "US";
+  };
+}
+
 export interface CheckoutSessionInput {
   orderId: string;
   lines: { name: string; unitAmountCents: number; quantity: number }[];
   currency: string;
   email?: string;
+  /** Signed-in customer. Checkout then prefills from this customer instead of asking for an email. */
+  customerId?: string;
+  shipping?: ProfileShipping;
   successUrl: string;
   cancelUrl: string;
   expiresAt: Date;
@@ -16,6 +32,7 @@ export interface SubscriptionCheckoutInput {
   customerId: string;
   priceLookupKey: string;
   quantity: number;
+  shipping?: ProfileShipping;
   successUrl: string;
   cancelUrl: string;
   expiresAt: Date;
@@ -97,16 +114,36 @@ export function createStripeGateway(stripe: Stripe): PaymentGateway {
     return created.id;
   }
 
+  /** Checkout reads the shipping form from the Stripe customer, not from the session itself. */
+  async function rememberShipping(customerId: string, shipping: ProfileShipping) {
+    await stripe.customers.update(customerId, {
+      shipping: {
+        name: shipping.name,
+        address: {
+          line1: shipping.address.line1,
+          line2: shipping.address.line2 || undefined,
+          city: shipping.address.city,
+          state: shipping.address.state,
+          postal_code: shipping.address.postal_code,
+          country: "US",
+        },
+      },
+    });
+  }
+
   return {
     async createCheckoutSession(input) {
+      const knownCustomer = Boolean(input.customerId && input.shipping);
+      if (knownCustomer) await rememberShipping(input.customerId!, input.shipping!);
       const session = await stripe.checkout.sessions.create(
         {
         mode: "payment",
-        // Every buyer gets a Stripe customer, so a later subscription or invoice can attach to it.
-        customer_creation: "always",
+        // A guest becomes a Stripe customer. A signed-in customer with a saved address is reused so Checkout prefills it.
+        ...(knownCustomer
+          ? { customer: input.customerId, customer_update: { shipping: "auto" as const } }
+          : { customer_creation: "always" as const, customer_email: input.email }),
         client_reference_id: input.orderId,
         metadata: { order_id: input.orderId },
-        customer_email: input.email,
         line_items: input.lines.map((l) => ({
           quantity: l.quantity,
           price_data: { currency: input.currency, unit_amount: l.unitAmountCents, product_data: { name: l.name } },
@@ -155,10 +192,12 @@ export function createStripeGateway(stripe: Stripe): PaymentGateway {
       const prices = await stripe.prices.list({ lookup_keys: [input.priceLookupKey], active: true, limit: 1 });
       const price = prices.data[0];
       if (!price) throw new Error(`No Stripe price with lookup key ${input.priceLookupKey}; run npm run stripe:sync`);
+      if (input.shipping) await rememberShipping(input.customerId, input.shipping);
       const session = await stripe.checkout.sessions.create(
         {
           mode: "subscription",
           customer: input.customerId,
+          ...(input.shipping ? { customer_update: { shipping: "auto" as const } } : {}),
           client_reference_id: input.subscriptionId,
           metadata: { subscription_id: input.subscriptionId },
           // Copied onto the Stripe subscription, and from there onto every invoice it raises.

@@ -1,4 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { savedShipping } from "../account/shipping.js";
 import { fragranceLabel } from "../catalog/routes.js";
 import type { PaymentGateway } from "../checkout/gateway.js";
 import { CHECKOUT_HOLD_MINUTES } from "../checkout/routes.js";
@@ -87,6 +88,7 @@ export async function startSubscription(
       customerId,
       priceLookupKey: lookupKeyFor(variant.fragrance.slug, variant.sizeLabel, input.cadenceDays),
       quantity: input.quantity,
+      shipping: (await savedShipping(db, account.id)) ?? undefined,
       successUrl: `${env.STOREFRONT_URL}/account?started=${sub.id}`,
       cancelUrl: `${env.STOREFRONT_URL}/fragrances/${variant.fragrance.slug}`,
       expiresAt: new Date(Date.now() + CHECKOUT_HOLD_MINUTES * 60_000),

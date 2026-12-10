@@ -1,9 +1,10 @@
 import { and, eq, inArray, lt } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { savedShipping } from "../account/shipping.js";
 import { optionalAccount, type Auth } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
-import { orderItems, orders, variants } from "../db/schema.js";
+import { orderItems, orders, user, variants } from "../db/schema.js";
 import type { Env } from "../env.js";
 import { fragranceLabel } from "../catalog/routes.js";
 import { mlForLine } from "../inventory/maths.js";
@@ -99,11 +100,19 @@ export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null,
       }
 
       try {
+        const shipping = buyer ? await savedShipping(db, buyer.id) : null;
+        let customerId = buyer?.stripeCustomerId ?? undefined;
+        if (buyer && shipping && !customerId) {
+          customerId = await gateway.ensureCustomer({ userId: buyer.id, email: buyer.email, name: buyer.name });
+          await db.update(user).set({ stripeCustomerId: customerId }).where(eq(user.id, buyer.id));
+        }
         const session = await gateway.createCheckoutSession({
           orderId,
           lines: lines.map((l) => ({ name: l.description, unitAmountCents: l.unitPriceCents, quantity: l.quantity })),
           currency: "usd",
-          email: parsed.data.email,
+          email: parsed.data.email ?? buyer?.email,
+          customerId: shipping ? customerId : undefined,
+          shipping: shipping ?? undefined,
           successUrl: `${env.STOREFRONT_URL}/order/success?order=${orderId}`,
           cancelUrl: `${env.STOREFRONT_URL}/fragrances`,
           expiresAt: new Date(Date.now() + CHECKOUT_HOLD_MINUTES * 60_000),

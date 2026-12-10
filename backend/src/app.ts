@@ -6,6 +6,7 @@ import { publicOrigins, type Auth } from "./auth/auth.js";
 import { authRoutes } from "./auth/routes.js";
 import { accountBillingRoutes } from "./account/billing.js";
 import { accountOrderRoutes } from "./account/orders.js";
+import { accountShippingRoutes } from "./account/shipping.js";
 import { catalogRoutes } from "./catalog/routes.js";
 import type { PaymentGateway } from "./checkout/gateway.js";
 import { checkoutRoutes } from "./checkout/routes.js";
@@ -40,6 +41,7 @@ export async function buildApp({ db, env, auth, gateway, stripe, mailer }: AppDe
   await app.register(catalogRoutes(db));
   await app.register(checkoutRoutes(db, env, gateway, auth));
   await app.register(accountOrderRoutes(db, auth));
+  await app.register(accountShippingRoutes(db, auth));
   await app.register(accountBillingRoutes(env, auth, gateway));
   await app.register(webhookRoutes(db, stripe, env.STRIPE_WEBHOOK_SECRET, mailer, env.STOREFRONT_URL));
   await app.register(subscriptionRoutes(db, env, auth, gateway));

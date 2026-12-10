@@ -25,6 +25,9 @@ export const user = pgTable("user", {
   image: text("image"),
   role: text("role").notNull().default("customer"), // customer | staff | owner
   stripeCustomerId: text("stripe_customer_id"),
+  /** Recipient and address Checkout prefills. Null until the customer saves one. */
+  shippingName: text("shipping_name"),
+  shippingAddress: jsonb("shipping_address"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

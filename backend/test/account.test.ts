@@ -248,6 +248,54 @@ describe("subscription changes", () => {
   });
 });
 
+describe("profile shipping", () => {
+  it("saves an address and sends it to checkout so Stripe can prefill the form", async () => {
+    const cookie = await ctx.signUp("ship@test.local");
+    const empty = await ctx.app.inject({ url: "/account/shipping", headers: { cookie } });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toEqual({ name: "ship", address: null });
+
+    const bad = await ctx.app.inject({
+      method: "PUT",
+      url: "/account/shipping",
+      headers: { cookie },
+      payload: { name: "Ship To", address: { line1: "9 Oak", city: "Belton", state: "Texas", postal_code: "76513", country: "US" } },
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const saved = await ctx.app.inject({
+      method: "PUT",
+      url: "/account/shipping",
+      headers: { cookie },
+      payload: { name: "Ship To", address: { line1: "9 Oak", city: "Belton", state: "tx", postal_code: "76513", country: "US" } },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ name: "Ship To", address: { line1: "9 Oak", state: "TX", line2: null } });
+
+    const v = await variantOf("boutique-no-01", "8 oz");
+    const checkout = await ctx.app.inject({
+      method: "POST",
+      url: "/checkout",
+      headers: { cookie },
+      payload: { items: [{ variantId: v.id, quantity: 1 }] },
+    });
+    expect(checkout.statusCode).toBe(200);
+    expect(ctx.sessions.at(-1)).toMatchObject({
+      customerId: expect.stringMatching(/^cus_test_/),
+      shipping: { name: "Ship To", address: { line1: "9 Oak", city: "Belton", state: "TX", postal_code: "76513", country: "US" } },
+    });
+
+    const guest = await ctx.app.inject({
+      method: "POST",
+      url: "/checkout",
+      payload: { items: [{ variantId: v.id, quantity: 1 }] },
+    });
+    expect(guest.statusCode).toBe(200);
+    expect(ctx.sessions.at(-1)?.customerId).toBeUndefined();
+    expect(ctx.sessions.at(-1)?.shipping).toBeUndefined();
+  });
+});
+
 describe("billing", () => {
   it("has no card until Stripe knows the customer, and the response has no provider ids", async () => {
     const empty = await ctx.app.inject({ url: "/account/billing", headers: { cookie: bob } });

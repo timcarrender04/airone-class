@@ -54,6 +54,11 @@ type Choice = { id: string; label: string; available: boolean };
 
 type CardOnFile = { brand: string; last4: string; expMonth: number; expYear: number };
 
+type ProfileShipping = {
+  name: string;
+  address: Address | null;
+};
+
 function cardLine(card: CardOnFile) {
   const brand = card.brand.charAt(0).toUpperCase() + card.brand.slice(1);
   const month = String(card.expMonth).padStart(2, "0");
@@ -94,6 +99,7 @@ export function AccountHome() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [card, setCard] = useState<CardOnFile | null | undefined>(undefined);
+  const [shipping, setShipping] = useState<ProfileShipping | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
   const [openingBilling, setOpeningBilling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,17 +114,19 @@ export function AccountHome() {
       }
       setUser(account);
       try {
-        const [orderBody, subBody, catalog, billing] = await Promise.all([
+        const [orderBody, subBody, catalog, billing, profile] = await Promise.all([
           accountFetch<{ orders: Order[] }>("/api/account/orders"),
           accountFetch<{ subscriptions: Subscription[] }>("/api/account/subscriptions"),
           accountFetch<{
             collections: { fragrances: { label: string; variants: { id: string; size: string; subscription: { available: boolean } }[] }[] }[];
           }>("/api/catalog"),
           accountFetch<{ card: CardOnFile | null }>("/api/account/billing"),
+          accountFetch<ProfileShipping>("/api/account/shipping"),
         ]);
         setOrders(orderBody.orders);
         setSubscriptions(subBody.subscriptions);
         setCard(billing.card);
+        setShipping(profile);
         setChoices(
           catalog.collections.flatMap((collection) =>
             collection.fragrances.flatMap((fragrance) =>
@@ -232,6 +240,7 @@ export function AccountHome() {
 
             <section>
               <h2 className="lab-title text-[18px]">Shipping and billing</h2>
+              {shipping && <ShippingForm initial={shipping} onSaved={setShipping} />}
               {card === undefined ? null : card ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-[14px]">{cardLine(card)}</p>
@@ -271,6 +280,53 @@ export function AccountHome() {
       </main>
       <Footer />
     </>
+  );
+}
+
+function ShippingForm({ initial, onSaved }: { initial: ProfileShipping; onSaved: (next: ProfileShipping) => void }) {
+  const [name, setName] = useState(initial.name);
+  const [line1, setLine1] = useState(initial.address?.line1 ?? "");
+  const [line2, setLine2] = useState(initial.address?.line2 ?? "");
+  const [city, setCity] = useState(initial.address?.city ?? "");
+  const [state, setState] = useState(initial.address?.state ?? "");
+  const [postal, setPostal] = useState(initial.address?.postal_code ?? "");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const field = "h-11 w-full border border-[var(--lab-rule)] bg-white px-3 text-[14px]";
+
+  return (
+    <form
+      className="mt-4 flex max-w-xl flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setBusy(true);
+        setMessage(null);
+        void accountFetch<ProfileShipping>("/api/account/shipping", {
+          method: "PUT",
+          body: { name, address: { line1, line2: line2 || null, city, state, postal_code: postal, country: "US" } },
+        })
+          .then((saved) => {
+            onSaved(saved);
+            setMessage("Saved. Checkout will use this address.");
+          })
+          .catch((err: unknown) => setMessage(err instanceof Error ? err.message : "Could not save the address."))
+          .finally(() => setBusy(false));
+      }}
+    >
+      <p className="lab-type text-[11px] tracking-[0.14em] uppercase text-[var(--lab-grey)]">Shipping</p>
+      <input className={field} aria-label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
+      <input className={field} aria-label="Address" value={line1} onChange={(event) => setLine1(event.target.value)} required />
+      <input className={field} aria-label="Apartment" value={line2} onChange={(event) => setLine2(event.target.value)} placeholder="Apartment, optional" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_5rem_7rem]">
+        <input className={field} aria-label="City" value={city} onChange={(event) => setCity(event.target.value)} required />
+        <input className={field} aria-label="State" value={state} onChange={(event) => setState(event.target.value)} maxLength={2} required />
+        <input className={`${field} col-span-2 sm:col-span-1`} aria-label="ZIP code" value={postal} onChange={(event) => setPostal(event.target.value)} required />
+      </div>
+      <button type="submit" className="lab-btn h-11 w-fit px-5" disabled={busy}>
+        {busy ? "Saving…" : "Save address"}
+      </button>
+      {message && <p className="text-[14px]">{message}</p>}
+    </form>
   );
 }
 
