@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const HIDDEN_KEY = "airone-qa-hidden";
 
 /**
- * On-page QA panel. It is part of the storefront, so it shows on the public site.
+ * On-page QA panel for local development. Providers does not mount it in production.
  * A screenshot pass opens the same URL with ?qa=0 and this panel stays off the image.
  * Hide collapses it for the rest of the browser session; a corner button opens it again.
  */

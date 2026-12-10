@@ -13,7 +13,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <ShopProvider>
       {children}
       <Bag />
-      <QaOverlay />
+      {process.env.NODE_ENV !== "production" ? <QaOverlay /> : null}
       <Toast.Provider placement="bottom start" className={`${fontVars} lab-overlay`} />
     </ShopProvider>
   );
