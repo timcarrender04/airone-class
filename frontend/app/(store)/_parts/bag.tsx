@@ -3,11 +3,13 @@
 import { Drawer, NumberField } from "@heroui/react";
 import Image from "next/image";
 import Link from "next/link";
-import { BULK_PERCENT_OFF, CADENCES, SUBSCRIBE_PERCENT_OFF, formatCents, type Cadence } from "./catalog";
+import { useState } from "react";
+import { accountFetch, currentAccount } from "./api";
+import { BULK_PERCENT_OFF, CADENCES, SUBSCRIBE_PERCENT_OFF, formatCents, type Cadence, type Size } from "./catalog";
 import { fontVars } from "./fonts";
 import { usePhotos } from "./bottle";
 import { Vessel } from "./vessel";
-import { useShop } from "./shop";
+import { useShop, type BagLine } from "./shop";
 
 import { FRAGRANCES } from "./links";
 
@@ -65,9 +67,100 @@ function PurchaseChoice({
   );
 }
 
+type Catalog = { collections: { fragrances: { slug: string; variants: { id: string; size: string }[] }[] }[] };
+
+/** Storefront slugs (`airone-no-1`) are not the API slugs (`boutique-no-01`). */
+function variantIdFor(catalog: Catalog, scentKey: string, size: Size): string | null {
+  const boutique = /^airone-no-(\d+)$/.exec(scentKey);
+  const essential = /^airone-essential-no-(\d+)$/.exec(scentKey);
+  const slug = boutique
+    ? `boutique-no-${boutique[1].padStart(2, "0")}`
+    : essential
+      ? `essentials-no-${essential[1].padStart(2, "0")}`
+      : null;
+  if (!slug) return null;
+  const label = size === "16oz" ? "16 oz" : "8 oz";
+  for (const collection of catalog.collections) {
+    const variant = collection.fragrances.find((fragrance) => fragrance.slug === slug)?.variants.find((item) => item.size === label);
+    if (variant) return variant.id;
+  }
+  return null;
+}
+
 export function Bag() {
   const { lines, count, totals, setQty, setPurchase, remove, bagOpen, setBagOpen } = useShop();
   const photos = usePhotos();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function checkout() {
+    setPending(true);
+    setError(null);
+    try {
+      const once = lines.filter((line) => line.kind === "scent" && line.cadence === null);
+      const subs = lines.filter((line) => line.kind === "scent" && line.cadence !== null);
+      if (lines.some((line) => line.kind === "system")) {
+        setError("Diffusers aren't available to buy yet.");
+        setPending(false);
+        return;
+      }
+      if (once.length > 0 && subs.length > 0) {
+        setError("Check out a subscription on its own.");
+        setPending(false);
+        return;
+      }
+      if (subs.length > 1) {
+        setError("Start one subscription at a time.");
+        setPending(false);
+        return;
+      }
+      const catalog = await accountFetch<Catalog>("/api/catalog");
+      const variantOf = (line: BagLine) => (line.scentId && line.size ? variantIdFor(catalog, line.scentId, line.size) : null);
+      if (subs.length === 1) {
+        const line = subs[0];
+        const variantId = variantOf(line);
+        if (!variantId || line.cadence === null) {
+          setError("That fragrance can't be checked out.");
+          setPending(false);
+          return;
+        }
+        if (!(await currentAccount())) {
+          setError("Sign in to start a subscription.");
+          setPending(false);
+          return;
+        }
+        const { url } = await accountFetch<{ url: string }>("/api/account/subscriptions/checkout", {
+          method: "POST",
+          body: { variantId, cadenceDays: line.cadence, quantity: line.qty },
+        });
+        window.location.assign(url);
+        return;
+      }
+      const items: { variantId: string; quantity: number }[] = [];
+      for (const line of once) {
+        const variantId = variantOf(line);
+        if (!variantId) {
+          setError("That fragrance can't be checked out.");
+          setPending(false);
+          return;
+        }
+        items.push({ variantId, quantity: line.qty });
+      }
+      if (items.length === 0) {
+        setError("Nothing in the bag can be checked out.");
+        setPending(false);
+        return;
+      }
+      const { url } = await accountFetch<{ url: string }>("/api/checkout", {
+        method: "POST",
+        body: { items },
+      });
+      window.location.assign(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start checkout.");
+      setPending(false);
+    }
+  }
 
   return (
     <Drawer.Backdrop isOpen={bagOpen} onOpenChange={setBagOpen}>
@@ -174,10 +267,14 @@ export function Bag() {
                       : `${totals.itemsToBulk} more items, and ${BULK_PERCENT_OFF}% comes off the order.`}
                 </p>
               )}
-              <button type="button" className="lab-btn h-11 w-full" onClick={() => setBagOpen(false)}>
-                Checkout
+              <button type="button" className="lab-btn h-11 w-full" disabled={pending} onClick={() => void checkout()}>
+                {pending ? "Opening…" : "Checkout"}
               </button>
-              <p className="lab-type text-center text-[11px] text-[var(--lab-grey)]">Checkout is not open yet.</p>
+              {error && (
+                <p role="alert" className="lab-type text-center text-[11px] text-[var(--lab-ink)]">
+                  {error}
+                </p>
+              )}
             </Drawer.Footer>
           )}
         </Drawer.Dialog>

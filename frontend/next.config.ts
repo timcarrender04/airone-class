@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
       { source: "/api/auth/:path*", destination: `${api}/api/auth/:path*` },
       { source: "/api/account/:path*", destination: `${api}/account/:path*` },
       { source: "/api/catalog", destination: `${api}/catalog` },
+      { source: "/api/checkout", destination: `${api}/checkout` },
     ];
   },
   output: "standalone",

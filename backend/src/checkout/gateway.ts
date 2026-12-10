@@ -121,7 +121,7 @@ export function createStripeGateway(stripe: Stripe): PaymentGateway {
         name: shipping.name,
         address: {
           line1: shipping.address.line1,
-          line2: shipping.address.line2 || undefined,
+          line2: shipping.address.line2 || "",
           city: shipping.address.city,
           state: shipping.address.state,
           postal_code: shipping.address.postal_code,
@@ -140,7 +140,7 @@ export function createStripeGateway(stripe: Stripe): PaymentGateway {
         mode: "payment",
         // A guest becomes a Stripe customer. A signed-in customer with a saved address is reused so Checkout prefills it.
         ...(knownCustomer
-          ? { customer: input.customerId, customer_update: { shipping: "auto" as const } }
+          ? { customer: input.customerId }
           : { customer_creation: "always" as const, customer_email: input.email }),
         client_reference_id: input.orderId,
         metadata: { order_id: input.orderId },
@@ -197,7 +197,6 @@ export function createStripeGateway(stripe: Stripe): PaymentGateway {
         {
           mode: "subscription",
           customer: input.customerId,
-          ...(input.shipping ? { customer_update: { shipping: "auto" as const } } : {}),
           client_reference_id: input.subscriptionId,
           metadata: { subscription_id: input.subscriptionId },
           // Copied onto the Stripe subscription, and from there onto every invoice it raises.
