@@ -6,5 +6,6 @@ dist/
 *.log
 .DS_Store
 
-# Separate clone of the storefront (already its own git repo).
-airone/
+# Separate clone of the old Lovable storefront at the repo root.
+# Anchored so it does not also hide frontend/public/airone.
+/airone/
