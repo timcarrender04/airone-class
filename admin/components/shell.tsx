@@ -14,6 +14,7 @@ const NAV = [
   { href: "/subscriptions", label: "Subscriptions" },
   { href: "/inventory", label: "Inventory" },
   { href: "/customers", label: "Customers" },
+  { href: "/reorder", label: "Reorder" },
 ];
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
