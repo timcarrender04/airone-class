@@ -279,6 +279,10 @@ export type DraftSystem = {
   facts: string[];
 };
 
+/** The coverage policy from the product guide. It sits with every coverage figure. */
+export const COVERAGE_POLICY =
+  "Coverage varies with airflow, ceiling height, layout, fragrance and diffuser settings.";
+
 const CARE = "Clean the canister with isopropyl alcohol. Water will not clean it.";
 const APP = "Works with the Aironé app.";
 

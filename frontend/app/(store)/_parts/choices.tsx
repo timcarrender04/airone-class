@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { BOUTIQUE, ESSENTIALS, SYSTEMS, scentId, type DraftScent } from "./catalog";
+import { BOUTIQUE, COVERAGE_POLICY, ESSENTIALS, SYSTEMS, scentId, type DraftScent } from "./catalog";
 import { replaceHomeHash } from "./links";
 import { ScentTile, SystemChart, SystemTile } from "./tiles";
 
@@ -173,11 +173,15 @@ export function Choices() {
                 <p className="max-w-xl text-[15px] leading-relaxed md:text-[17px]">
                   Essential, Studio, Home, and Estate. Each has its own form, its own way of working, and its own way of sending fragrance into the room.
                 </p>
+                <aside className="mt-10 border border-[var(--lab-rule-strong)] bg-[var(--lab-paper)] px-6 py-8 md:px-10 md:py-10">
+                  <h2 className="lab-type text-[12px] tracking-[0.14em] uppercase">Coverage policy</h2>
+                  <p className="mt-4 max-w-4xl text-[22px] leading-snug md:text-[32px]">{COVERAGE_POLICY}</p>
+                  <p className="lab-type mt-5 max-w-2xl text-[13px] leading-relaxed text-[var(--lab-grey)]">
+                    The square footage and volume on each machine are manufacturer-rated.
+                  </p>
+                </aside>
                 <div className="mt-10">
                   <SystemChart />
-                  <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-[var(--lab-grey)]">
-                    Coverage figures are manufacturer-rated. Coverage varies with airflow, ceiling height, layout, fragrance and diffuser settings.
-                  </p>
                 </div>
                 <div className="lab-grid mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                   {SYSTEMS.map((system) => (

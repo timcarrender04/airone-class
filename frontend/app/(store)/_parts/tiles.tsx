@@ -7,6 +7,7 @@ import { useState, type CSSProperties } from "react";
 import { Bottle } from "./bottle";
 import {
   PRICE_CENTS,
+  COVERAGE_POLICY,
   SYSTEMS,
   formatCents,
   scentName,
@@ -268,6 +269,9 @@ export function SystemTile({ system }: { system: DraftSystem }) {
             <div key={row.label}>
               <dt className="lab-type text-[12px] text-[var(--lab-grey)]">{row.label}</dt>
               <dd className="text-[14px] leading-snug">{row.cell(system)}</dd>
+              {row.label === "Manufacturer-rated coverage" && (
+                <dd className="mt-1 text-[13px] leading-snug">{COVERAGE_POLICY}</dd>
+              )}
             </div>
           ))}
         </dl>
