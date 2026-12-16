@@ -23,6 +23,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "Shipping", href: "/#oils" },
       { label: "Your account", href: "/account" },
       { label: "Create an account", href: "/sign-up" },
+      { label: "Your refills", href: "/account/refills" },
     ],
   },
   {
