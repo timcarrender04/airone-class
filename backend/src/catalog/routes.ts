@@ -6,6 +6,9 @@ import { getFillLossPct } from "../inventory/service.js";
 import { sellableUnits } from "../inventory/maths.js";
 import { CADENCE_DAYS, subscriptionPriceCents } from "../subscriptions/pricing.js";
 
+/** Machines the shop sells. Other device rows stay on the admin inventory only. */
+export const SHOP_DEVICE_SLUGS = new Set(["essential", "studio", "home", "estate"]);
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export const fragranceLabel = (collectionName: string, number: number) => `${collectionName} No. ${pad(number)}`;
@@ -59,10 +62,12 @@ export function catalogRoutes(db: Db) {
         db.select().from(devices).orderBy(asc(devices.name)),
       ]);
       return {
-        devices: machines.map((device) => {
-          const sellable = device.onHand - device.reserved;
-          return { slug: device.slug, name: device.name, priceCents: device.priceCents, sellable, inStock: sellable > 0 };
-        }),
+        devices: machines
+          .filter((device) => SHOP_DEVICE_SLUGS.has(device.slug))
+          .map((device) => {
+            const sellable = device.onHand - device.reserved;
+            return { slug: device.slug, name: device.name, priceCents: device.priceCents, sellable, inStock: sellable > 0 };
+          }),
         collections: cols.map((c) => ({
           slug: c.slug,
           name: c.name,

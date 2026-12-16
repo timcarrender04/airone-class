@@ -6,7 +6,7 @@ import { optionalAccount, type Auth } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import { devices, orderDevices, orderItems, orders, user, variants } from "../db/schema.js";
 import type { Env } from "../env.js";
-import { fragranceLabel } from "../catalog/routes.js";
+import { fragranceLabel, SHOP_DEVICE_SLUGS } from "../catalog/routes.js";
 import { InsufficientDevicesError, lockDevices, reserveDevices } from "../inventory/devices.js";
 import { mlForLine } from "../inventory/maths.js";
 import { getFillLossPct, InsufficientOilError, lockPools, releaseReservation, reserveForOrder } from "../inventory/service.js";
@@ -66,6 +66,9 @@ export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null,
       const sellableRows = rows.filter((v) => v.active && v.fragrance.status === "active" && v.fragrance.pool);
       if (sellableRows.length !== wanted.size) return reply.code(404).send({ error: "One or more items are not available" });
 
+      if ([...wantedDevices.keys()].some((slug) => !SHOP_DEVICE_SLUGS.has(slug))) {
+        return reply.code(404).send({ error: "One or more diffusers are not available" });
+      }
       const deviceRows = wantedDevices.size
         ? await db.select().from(devices).where(inArray(devices.slug, [...wantedDevices.keys()]))
         : [];

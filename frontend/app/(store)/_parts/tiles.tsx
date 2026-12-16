@@ -9,6 +9,7 @@ import {
   PRICE_CENTS,
   COVERAGE_POLICY,
   formatCents,
+  scentId,
   scentName,
   type Cadence,
   type DraftScent,
@@ -16,6 +17,7 @@ import {
   type Size,
 } from "./catalog";
 import { useShop } from "./shop";
+import { useStock } from "./stock";
 import { scentHref } from "./links";
 
 const SIZE_LABEL: Record<Size, string> = { "8oz": "8 oz · 237 ml", "16oz": "16 oz · 473 ml" };
@@ -129,6 +131,9 @@ export function useAddScent() {
 /** Collection and "popular creations" tile: image, name, typed notes, price line, optional add button. */
 export function ScentTile({ scent, withButton = false }: { scent: DraftScent; withButton?: boolean }) {
   const add = useAddScent();
+  const stock = useStock();
+  const inStock = scent.forSale && stock.scentInStock(scentId(scent), "8oz");
+  const waiting = scent.forSale && !stock.ready;
   return (
     <article className="group flex flex-col bg-[var(--lab-paper)]">
       <Link href={scentHref(scent)} className="block">
@@ -155,8 +160,13 @@ export function ScentTile({ scent, withButton = false }: { scent: DraftScent; wi
           {scent.forSale ? `8 oz · ${formatCents(PRICE_CENTS["8oz"])}` : "Coming soon"}
         </p>
         {withButton && scent.forSale && (
-          <button type="button" className="lab-btn h-9 shrink-0 px-4 text-[12px] whitespace-nowrap" onClick={() => add(scent, "8oz", null)}>
-            Add to bag
+          <button
+            type="button"
+            disabled={waiting || !inStock}
+            className="lab-btn h-9 shrink-0 px-4 text-[12px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
+            onClick={() => add(scent, "8oz", null)}
+          >
+            {waiting || inStock ? "Add to bag" : "Sold out"}
           </button>
         )}
       </div>
@@ -186,6 +196,9 @@ function specRows(system: DraftSystem): { label: string; value: string }[] {
 
 export function SystemTile({ system }: { system: DraftSystem }) {
   const { addSystem, setBagOpen } = useShop();
+  const stock = useStock();
+  const inStock = stock.deviceInStock(system.id);
+  const waiting = !stock.ready;
   const [open, setOpen] = useState(false);
   const tank = `${system.capacity} canister`;
   return (
@@ -251,7 +264,8 @@ export function SystemTile({ system }: { system: DraftSystem }) {
           </button>
           <button
             type="button"
-            className="lab-btn h-9 shrink-0 px-4 text-[12px] whitespace-nowrap"
+            disabled={waiting || !inStock}
+            className="lab-btn h-9 shrink-0 px-4 text-[12px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
             onClick={() => {
               addSystem(system);
               toast(`${system.name} added to your bag`, {
@@ -260,7 +274,7 @@ export function SystemTile({ system }: { system: DraftSystem }) {
               });
             }}
           >
-            Add to bag
+            {waiting || inStock ? "Add to bag" : "Sold out"}
           </button>
         </div>
       </div>

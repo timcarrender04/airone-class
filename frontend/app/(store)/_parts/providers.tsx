@@ -6,13 +6,16 @@ import { fontVars } from "./fonts";
 import { Bag } from "./bag";
 
 import { ShopProvider } from "./shop";
+import { StockProvider } from "./stock";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ShopProvider>
-      {children}
-      <Bag />
-      <Toast.Provider placement="bottom start" className={`${fontVars} lab-overlay`} />
+      <StockProvider>
+        {children}
+        <Bag />
+        <Toast.Provider placement="bottom start" className={`${fontVars} lab-overlay`} />
+      </StockProvider>
     </ShopProvider>
   );
 }

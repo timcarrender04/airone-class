@@ -13,6 +13,7 @@ import {
   SIZES,
   SUBSCRIBE_PERCENT_OFF,
   formatCents,
+  scentId,
   scentName,
   scentType,
   unitCents,
@@ -23,6 +24,7 @@ import {
 import { Footer } from "../../_parts/footer";
 import { Header } from "../../_parts/header";
 import { FRAGRANCES, goHome, trailing } from "../../_parts/links";
+import { useStock } from "../../_parts/stock";
 import { BottleFrame, useAddScent } from "../../_parts/tiles";
 
 type Format = "once" | "subscribe";
@@ -48,10 +50,14 @@ export function ScentPage({ scent }: { scent: DraftScent }) {
   const [cadence, setCadence] = useState<Cadence>(CADENCES[0]);
   const [size, setSize] = useState<Size>("8oz");
   const add = useAddScent();
+  const stock = useStock();
   const name = scentName(scent);
   const kind = scentType(scent);
-  const available = scent.forSale;
   const subscribe = format === "subscribe";
+  const inStock = stock.scentInStock(scentId(scent), size);
+  const canSubscribe = stock.subscriptionAvailable(scentId(scent), size);
+  const waiting = scent.forSale && !stock.ready;
+  const available = scent.forSale && !waiting && (subscribe ? canSubscribe : inStock);
 
   const details = [
     scent.longDescription && { id: "story", title: "The scent", body: <p>{scent.longDescription}</p> },
@@ -199,7 +205,7 @@ export function ScentPage({ scent }: { scent: DraftScent }) {
                 className="lab-btn h-9 shrink-0 px-4 text-[12px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
                 onClick={() => add(scent, size, subscribe ? cadence : null)}
               >
-                {!available ? "Coming soon" : subscribe ? "Subscribe" : "Add to bag"}
+                {!scent.forSale ? "Coming soon" : waiting || available ? (subscribe ? "Subscribe" : "Add to bag") : "Sold out"}
               </button>
             </div>
 

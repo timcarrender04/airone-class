@@ -55,6 +55,26 @@ describe("catalog", () => {
   it("404s an unknown fragrance", async () => {
     expect((await ctx.app.inject({ url: "/fragrances/nope" })).statusCode).toBe(404);
   });
+
+  it("keeps a non-shop device on the admin inventory and out of the public catalog", async () => {
+    await ctx.db.insert(devices).values({ slug: "card-check", name: "Card check", priceCents: 100, onHand: 5 });
+    const catalog = (await ctx.app.inject({ url: "/catalog" })).json();
+    expect(catalog.devices.map((d: { slug: string }) => d.slug).sort()).toEqual(["essential", "estate", "home", "studio"]);
+
+    const listed = (await inventory()).devices.find((d: { slug: string }) => d.slug === "card-check");
+    expect(listed).toMatchObject({ name: "Card check", onHand: 5 });
+    const adjusted = await ctx.app.inject({
+      method: "POST",
+      url: `/admin/inventory/devices/${listed.deviceId}/adjust`,
+      headers: { cookie },
+      payload: { delta: 2, reason: "receive", note: "Staff can still receive this row" },
+    });
+    expect(adjusted.statusCode).toBe(200);
+    expect(adjusted.json().device.onHand).toBe(7);
+
+    const refused = await ctx.app.inject({ method: "POST", url: "/checkout", payload: { devices: [{ slug: "card-check", quantity: 1 }] } });
+    expect(refused.statusCode).toBe(404);
+  });
 });
 
 describe("admin access", () => {
@@ -263,6 +283,15 @@ describe("stock limits", () => {
 
     const log = (await ctx.app.inject({ url: `/admin/inventory/${pool.poolId}/movements`, headers: { cookie } })).json();
     expect(log.movements[0]).toMatchObject({ reason: "adjustment", deltaMl: -4700, note: "Spill during decanting", actorEmail: OWNER.email });
+
+    const received = await ctx.app.inject({
+      method: "POST",
+      url: `/admin/inventory/${pool.poolId}/adjust`,
+      headers: { cookie },
+      payload: { deltaMl: 500, reason: "receive", note: "Bottle of oil received" },
+    });
+    expect(received.statusCode).toBe(200);
+    expect((await fragrance("essentials-no-03")).variants[1]).toMatchObject({ inStock: true });
   });
 
   it("requires a note for adjustments and a positive amount for receipts", async () => {

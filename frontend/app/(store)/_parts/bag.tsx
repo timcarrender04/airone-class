@@ -67,10 +67,16 @@ function PurchaseChoice({
   );
 }
 
-type Catalog = { collections: { fragrances: { slug: string; variants: { id: string; size: string }[] }[] }[] };
+type Variant = { id: string; size: string; inStock: boolean; subscription: { available: boolean } };
+type Catalog = {
+  devices: { slug: string; inStock: boolean }[];
+  collections: { fragrances: { slug: string; variants: Variant[] }[] }[];
+};
+
+const SHORT = "Not enough stock for one or more items";
 
 /** Storefront slugs (`airone-no-1`) are not the API slugs (`boutique-no-01`). */
-function variantIdFor(catalog: Catalog, scentKey: string, size: Size): string | null {
+function variantFor(catalog: Catalog, scentKey: string, size: Size): Variant | null {
   const boutique = /^airone-no-(\d+)$/.exec(scentKey);
   const essential = /^airone-essential-no-(\d+)$/.exec(scentKey);
   const slug = boutique
@@ -82,7 +88,7 @@ function variantIdFor(catalog: Catalog, scentKey: string, size: Size): string | 
   const label = size === "16oz" ? "16 oz" : "8 oz";
   for (const collection of catalog.collections) {
     const variant = collection.fragrances.find((fragrance) => fragrance.slug === slug)?.variants.find((item) => item.size === label);
-    if (variant) return variant.id;
+    if (variant) return variant;
   }
   return null;
 }
@@ -111,12 +117,17 @@ export function Bag() {
         return;
       }
       const catalog = await accountFetch<Catalog>("/api/catalog");
-      const variantOf = (line: BagLine) => (line.scentId && line.size ? variantIdFor(catalog, line.scentId, line.size) : null);
+      const variantOf = (line: BagLine) => (line.scentId && line.size ? variantFor(catalog, line.scentId, line.size) : null);
       if (subs.length === 1) {
         const line = subs[0];
-        const variantId = variantOf(line);
-        if (!variantId || line.cadence === null) {
+        const variant = variantOf(line);
+        if (!variant || line.cadence === null) {
           setError("That fragrance can't be checked out.");
+          setPending(false);
+          return;
+        }
+        if (!variant.subscription.available) {
+          setError(SHORT);
           setPending(false);
           return;
         }
@@ -127,22 +138,32 @@ export function Bag() {
         }
         const { url } = await accountFetch<{ url: string }>("/api/account/subscriptions/checkout", {
           method: "POST",
-          body: { variantId, cadenceDays: line.cadence, quantity: line.qty },
+          body: { variantId: variant.id, cadenceDays: line.cadence, quantity: line.qty },
         });
         window.location.assign(url);
         return;
       }
       const items: { variantId: string; quantity: number }[] = [];
       for (const line of once) {
-        const variantId = variantOf(line);
-        if (!variantId) {
+        const variant = variantOf(line);
+        if (!variant) {
           setError("That fragrance can't be checked out.");
           setPending(false);
           return;
         }
-        items.push({ variantId, quantity: line.qty });
+        if (!variant.inStock) {
+          setError(SHORT);
+          setPending(false);
+          return;
+        }
+        items.push({ variantId: variant.id, quantity: line.qty });
       }
       const deviceLines = machines.flatMap((line) => (line.systemId ? [{ slug: line.systemId, quantity: line.qty }] : []));
+      if (deviceLines.some((line) => !catalog.devices.some((device) => device.slug === line.slug && device.inStock))) {
+        setError(SHORT);
+        setPending(false);
+        return;
+      }
       if (deviceLines.length !== machines.length) {
         setError("That diffuser can't be checked out.");
         setPending(false);
