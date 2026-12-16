@@ -99,12 +99,8 @@ export function Bag() {
     try {
       const once = lines.filter((line) => line.kind === "scent" && line.cadence === null);
       const subs = lines.filter((line) => line.kind === "scent" && line.cadence !== null);
-      if (lines.some((line) => line.kind === "system")) {
-        setError("Diffusers aren't available to buy yet.");
-        setPending(false);
-        return;
-      }
-      if (once.length > 0 && subs.length > 0) {
+      const machines = lines.filter((line) => line.kind === "system");
+      if ((once.length > 0 || machines.length > 0) && subs.length > 0) {
         setError("Check out a subscription on its own.");
         setPending(false);
         return;
@@ -146,14 +142,20 @@ export function Bag() {
         }
         items.push({ variantId, quantity: line.qty });
       }
-      if (items.length === 0) {
+      const deviceLines = machines.flatMap((line) => (line.systemId ? [{ slug: line.systemId, quantity: line.qty }] : []));
+      if (deviceLines.length !== machines.length) {
+        setError("That diffuser can't be checked out.");
+        setPending(false);
+        return;
+      }
+      if (items.length === 0 && deviceLines.length === 0) {
         setError("Nothing in the bag can be checked out.");
         setPending(false);
         return;
       }
       const { url } = await accountFetch<{ url: string }>("/api/checkout", {
         method: "POST",
-        body: { items },
+        body: { items, devices: deviceLines },
       });
       window.location.assign(url);
     } catch (err) {

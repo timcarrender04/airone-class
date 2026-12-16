@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, lt, or } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import type { Db, Tx } from "../db/client.js";
-import { orderItems, orderRefunds, orders, outboundEmails } from "../db/schema.js";
+import { orderDevices, orderItems, orderRefunds, orders, outboundEmails } from "../db/schema.js";
 import type { Mailer } from "./mailer.js";
 import { renderOrderEmail, type OrderEmailKind } from "./templates.js";
 
@@ -21,10 +21,17 @@ export async function enqueueOrderEmail(tx: Tx, row: { orderId: string; kind: Or
 async function renderQueued(db: Db, row: typeof outboundEmails.$inferSelect, storefrontUrl: string) {
   const [order] = await db.select().from(orders).where(eq(orders.id, row.orderId));
   if (!order?.email) return null;
-  const items = await db
-    .select({ description: orderItems.description, quantity: orderItems.quantity, unitPriceCents: orderItems.unitPriceCents })
-    .from(orderItems)
-    .where(eq(orderItems.orderId, order.id));
+  const [oilItems, machineItems] = await Promise.all([
+    db
+      .select({ description: orderItems.description, quantity: orderItems.quantity, unitPriceCents: orderItems.unitPriceCents })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, order.id)),
+    db
+      .select({ description: orderDevices.description, quantity: orderDevices.quantity, unitPriceCents: orderDevices.unitPriceCents })
+      .from(orderDevices)
+      .where(eq(orderDevices.orderId, order.id)),
+  ]);
+  const items = [...oilItems, ...machineItems];
 
   let refund: { amountCents: number; full: boolean } | undefined;
   if (row.kind === "refund") {

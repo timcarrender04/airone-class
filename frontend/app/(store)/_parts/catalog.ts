@@ -1,20 +1,24 @@
 /**
- * Static catalog until the storefront reads the API. Names, notes and copy follow the earlier
- * site (`airone/src/lib/mock-data.ts`): the Signature line, Aironé No. 1 to No. 4, at
- * `airone-no-1` to `airone-no-4`.
+ * Static catalog until the storefront reads the API. Names, descriptions, profiles and notes follow
+ * the fragrance master guide (`QAQC/Airone master guide.pdf`): Boutique No. 1 to No. 5 at
+ * `airone-no-1` to `airone-no-5`, Essential No. 1 to No. 6 at `airone-essential-no-1` to `-6`.
+ * Supplier names for the oils are admin only and never appear here.
  */
 export type CollectionName = "Boutique" | "Essentials";
 
 export type DraftScent = {
   collection: CollectionName;
   number: string;
+  /** One note from each tier, for the tile lettering. */
   notes: string;
   tone: string;
-  /** Quiet photograph of the notes, behind the bottle. */
+  /** Photograph of the notes, with the bottle already in the scene. */
   still?: string;
-  /** Pending fragrances stay on the page and cannot be bought. */
+  /** The still already contains the bottle, so the page does not lay a second one on top. */
+  integrated?: boolean;
+  /** False keeps a fragrance on the page without letting it be bought. */
   forSale: boolean;
-  /** Short character line, shown on the tile. */
+  /** Short line under the name. Essential carries its inspiration here. Boutique has none. */
   tagline?: string;
   /** The one-sentence blend. */
   description?: string;
@@ -32,115 +36,145 @@ type ScentDraft = {
   number: string;
   tone: string;
   description: string;
-  longDescription: string;
-  notes: string;
-  pyramid: { top: string[]; heart: string[]; base: string[] };
   profile: string[];
-  perfectFor: string[];
-  inspiration: string;
+  pyramid: { top: string[]; heart: string[]; base: string[] };
+  /** Essential only: the hotel or fragrance it follows. */
+  inspiredBy?: string;
 };
 
-function scent(input: ScentDraft & { still?: string }): DraftScent {
-  return { collection: "Boutique", forSale: true, ...input };
+function scent(collection: CollectionName, { inspiredBy, ...input }: ScentDraft): DraftScent {
+  const file = collection === "Boutique" ? "boutique" : "essential";
+  const { top, heart, base } = input.pyramid;
+  return {
+    collection,
+    forSale: true,
+    still: `/airone/guide-${file}-${input.number}.jpg`,
+    integrated: true,
+    notes: [top[0], heart[0], base[0]].join(" · ").toLowerCase(),
+    ...(inspiredBy ? { tagline: `Inspired by ${inspiredBy}` } : {}),
+    ...input,
+  };
 }
 
-/** Boutique No. 1 to No. 4. The bottle is numbered only. There is no separate scent name. */
-export const SIGNATURE: DraftScent[] = [
-  scent({
+/** Boutique No. 1 to No. 5, developed with our perfumer. The bottle is numbered only. */
+export const BOUTIQUE: DraftScent[] = [
+  scent("Boutique", {
     number: "1",
-    tone: "#d1ab64",
-    still: "/airone/notes-boutique-1.jpg",
-    description: "Orange and leather open it. Sandalwood and cedar stay.",
-    longDescription: "Bright at first, then quiet. A room that feels looked after.",
-    notes: "orange · leather · sandalwood",
+    tone: "#6f7a2c",
+    description: "Fresh bergamot meets rich mahogany and soft musk in a beautifully balanced composition.",
+    profile: ["Fresh", "Woody", "Earthy"],
+    pyramid: { top: ["Bergamot"], heart: ["Mahogany"], base: ["Soft musk"] },
+  }),
+  scent("Boutique", {
+    number: "2",
+    tone: "#c75f4a",
+    description: "Vibrant grapefruit, tropical fruits and delicate florals grounded in earthy patchouli.",
+    profile: ["Fruity", "Tropical", "Floral"],
     pyramid: {
-      top: ["Orange", "Tropical Fruits", "Leather"],
-      heart: ["Cardamom", "Vetiver", "Violet"],
+      top: ["Pink grapefruit", "Tropical fruits"],
+      heart: ["Cyclamen", "Jasmine"],
+      base: ["Patchouli", "Woods", "Subtle spice"],
+    },
+  }),
+  scent("Boutique", {
+    number: "3",
+    tone: "#9a6a36",
+    description: "A deeply aromatic composition of creamy sandalwood, earthy vetiver and warm amber wood.",
+    profile: ["Woody", "Grounding", "Aromatic"],
+    pyramid: { top: ["Cedarwood"], heart: ["Sandalwood", "Vetiver"], base: ["Amber wood"] },
+  }),
+  scent("Boutique", {
+    number: "4",
+    tone: "#c06f22",
+    description: "Luminous tropical fruits unfold into textured leather, aromatic spices and sophisticated woods.",
+    profile: ["Fruity", "Woody", "Leather"],
+    pyramid: {
+      top: ["Orange", "Tropical fruits"],
+      heart: ["Leather", "Cardamom", "Vetiver", "Violet"],
       base: ["Sandalwood", "Iris", "Cedar"],
     },
-    profile: ["Bright Citrus", "Soft Leather", "Warm Woods"],
-    perfectFor: ["Living rooms", "Entryways", "Offices"],
-    inspiration: "Marble, morning light, and the door held open for you.",
   }),
-  scent({
-    number: "2",
+  scent("Boutique", {
+    number: "5",
     tone: "#775945",
-    still: "/airone/notes-boutique-2.jpg",
-    description: "Sandalwood, cedar, and a little leather.",
-    longDescription: "It sits in the room without taking it over.",
-    notes: "sandalwood · cedar · amber",
+    description:
+      "A contemporary interpretation of sandalwood, brightened by fresh aromatics and layered with soft leather and amber.",
+    profile: ["Aromatic", "Woody", "Leather"],
     pyramid: {
       top: ["Cardamom", "Cucumber"],
       heart: ["Amber", "Leather", "Violet"],
       base: ["Musk", "Sandalwood", "Cedar", "Fir"],
     },
-    profile: ["Sandalwood", "Cedar", "Leather", "Amber"],
-    perfectFor: ["Offices", "Libraries", "Bedrooms"],
-    inspiration: "A library at dusk. Leather, resin, and no need to speak.",
   }),
-  scent({
+];
+
+/** Essential No. 1 to No. 6: luxury-inspired fragrances. Only this line names its inspiration. */
+export const ESSENTIALS: DraftScent[] = [
+  scent("Essentials", {
+    number: "1",
+    tone: "#a8922a",
+    inspiredBy: "The Ritz-Carlton",
+    description: "Bright citrus and delicate jasmine meet coastal freshness and warm amber.",
+    profile: ["Fresh", "Coastal", "Citrus"],
+    pyramid: { top: ["Lemon", "Bergamot"], heart: ["Jasmine", "Marine accord"], base: ["Amber", "Musk"] },
+  }),
+  scent("Essentials", {
+    number: "2",
+    tone: "#7d8a5c",
+    inspiredBy: "Westin Hotels",
+    description: "A calming composition of white tea, fresh botanicals and soft, comforting woods.",
+    profile: ["Clean", "Botanical", "Serene"],
+    pyramid: {
+      top: ["White tea", "Aloe vera", "Ginger"],
+      heart: ["Cedarwood", "Vanilla", "Amber"],
+      base: ["Lily", "Sandalwood", "Musk"],
+    },
+  }),
+  scent("Essentials", {
     number: "3",
-    tone: "#c7664c",
-    still: "/airone/notes-boutique-3.jpg",
-    description: "Saffron and almond, then jasmine, then ambergris and caramel.",
-    longDescription: "It stays after people have settled in.",
-    notes: "saffron · jasmine · ambergris",
-    pyramid: {
-      top: ["Saffron", "Almond"],
-      heart: ["Jasmine", "Cedarwood"],
-      base: ["Ambergris", "Caramel"],
-    },
-    profile: ["Warm", "Elegant", "Smooth"],
-    perfectFor: ["Living rooms", "Bedrooms"],
-    inspiration: "The last hour of a long dinner, when nobody wants to leave.",
+    tone: "#a3623c",
+    inspiredBy: "Le Labo Santal 33",
+    description: "Rich sandalwood and earthy papyrus softened by an understated musk.",
+    profile: ["Woody", "Earthy", "Minimal"],
+    pyramid: { top: ["Sandalwood"], heart: ["Papyrus"], base: ["Musk"] },
   }),
-  scent({
+  scent("Essentials", {
     number: "4",
-    tone: "#71aaae",
-    still: "/airone/notes-boutique-4.jpg",
-    description: "Melon and peach, then tuberose, then sandalwood.",
-    longDescription: "Light, and a little like the coast.",
-    notes: "melon · tuberose · sandalwood",
+    tone: "#7a4a2e",
+    inspiredBy: "1 Hotel South Beach, Miami",
+    description: "Smooth leather, aromatic spices and rich woods create a warm, inviting atmosphere.",
+    profile: ["Woody", "Spiced", "Warm"],
     pyramid: {
-      top: ["Melon", "Peach", "Apple"],
-      heart: ["Mimosa", "Tuberose", "Freesia", "Lily of the Valley"],
-      base: ["Sandalwood", "Musk", "Moss"],
+      top: ["Leather", "Cardamom", "Lemon"],
+      heart: ["Sandalwood", "Cedarwood", "Cinnamon"],
+      base: ["Vetiver", "Amber", "Musk"],
     },
-    profile: ["Fresh Fruit", "Soft Florals", "Clean Woods"],
-    perfectFor: ["Bathrooms", "Entryways"],
-    inspiration: "Salt on the windowsill, linen drying, the sea two streets away.",
+  }),
+  scent("Essentials", {
+    number: "5",
+    tone: "#b8953a",
+    inspiredBy: "W Hotels",
+    description: "Vibrant citrus and luminous white florals grounded in soft woods and musk.",
+    profile: ["Citrus", "Floral", "Vibrant"],
+    pyramid: {
+      top: ["Bergamot", "Lemon", "Lemongrass"],
+      heart: ["Magnolia", "Jasmine", "Lily"],
+      base: ["Koa wood", "Musk"],
+    },
+  }),
+  scent("Essentials", {
+    number: "6",
+    tone: "#b0402f",
+    inspiredBy: "Baccarat Rouge 540",
+    description: "An elegant blend of saffron, precious woods and golden amber with a delicate sweetness.",
+    profile: ["Amber", "Sweet", "Opulent"],
+    pyramid: {
+      top: ["Bergamot", "Sandalwood", "Oud"],
+      heart: ["Jasmine", "Saffron", "Sweet berry"],
+      base: ["Oakmoss", "Amber", "Vanilla"],
+    },
   }),
 ];
-
-const PENDING = "Not available yet.";
-
-/** Boutique No. 5 is prepared. It cannot be bought until the fragrance is approved. */
-export const BOUTIQUE: DraftScent[] = [
-  ...SIGNATURE,
-  {
-    collection: "Boutique",
-    number: "5",
-    tone: "#8d735b",
-    notes: "",
-    forSale: false,
-    tagline: "In preparation",
-    description: PENDING,
-  },
-];
-
-/**
- * The Essentials line. These are not the boutique fragrances. Notes are not on the page until
- * each one is approved, so none of them can be bought yet.
- */
-export const ESSENTIALS: DraftScent[] = ["1", "2", "3", "4", "5"].map((number, index) => ({
-  collection: "Essentials" as const,
-  number,
-  tone: ["#8a6a3a", "#5c6b73", "#9a7b6a", "#6e7a62", "#7a6a78"][index],
-  notes: "",
-  forSale: false,
-  tagline: "In preparation",
-  description: PENDING,
-}));
 
 
 export const PRICES = { eightOz: "$79", sixteenOz: "$120", subscribeOff: "20%" };
@@ -226,7 +260,7 @@ export function formatCents(cents: number): string {
 }
 
 export const ALL_SCENTS: DraftScent[] = [...BOUTIQUE, ...ESSENTIALS];
-/** Boutique keeps the earlier slugs (`airone-no-1`) so the bottle photos still match. */
+/** Boutique keeps the earlier slugs (`airone-no-1`) so the numbered bottle photos still match. */
 export const scentId = (s: DraftScent) =>
   s.collection === "Essentials" ? `airone-essential-no-${s.number}` : `airone-no-${s.number}`;
 export const scentName = (s: DraftScent) =>
@@ -442,20 +476,20 @@ export const QUIZ: { id: string; question: string; options: QuizOption[] }[] = [
     id: "space",
     question: "Which room are you scenting first?",
     options: [
-      { label: "Entryway or living room", sub: "The first impression", scores: { "airone-no-1": 3, "airone-no-3": 1 }, system: "large" },
-      { label: "Office or library", sub: "Focus and quiet", scores: { "airone-no-2": 3 }, system: "small" },
-      { label: "Bedroom or primary suite", sub: "Wind-down", scores: { "airone-no-3": 2, "airone-no-2": 1 }, system: "small" },
-      { label: "Bathroom or guest space", sub: "Fresh and clean", scores: { "airone-no-4": 3 }, system: "small" },
+      { label: "Entryway or living room", sub: "The first impression", scores: { "airone-no-1": 3, "airone-essential-no-5": 1 }, system: "large" },
+      { label: "Office or library", sub: "Focus and quiet", scores: { "airone-no-3": 3 }, system: "small" },
+      { label: "Bedroom or primary suite", sub: "Wind-down", scores: { "airone-essential-no-2": 2, "airone-essential-no-3": 1 }, system: "small" },
+      { label: "Bathroom or guest space", sub: "Fresh and clean", scores: { "airone-essential-no-1": 3 }, system: "small" },
     ],
   },
   {
     id: "mood",
     question: "How should the room feel when someone walks in?",
     options: [
-      { label: "Polished and modern", sub: "Boutique hotel energy", scores: { "airone-no-1": 3 } },
-      { label: "Warm and grounded", sub: "Woods, leather, calm", scores: { "airone-no-2": 3 } },
-      { label: "Rich and memorable", sub: "The one guests ask about", scores: { "airone-no-3": 3 } },
-      { label: "Light and airy", sub: "Coastal and relaxed", scores: { "airone-no-4": 3 } },
+      { label: "Polished and modern", sub: "Boutique hotel energy", scores: { "airone-essential-no-5": 3 } },
+      { label: "Warm and grounded", sub: "Woods, leather, calm", scores: { "airone-no-5": 3 } },
+      { label: "Rich and memorable", sub: "The one guests ask about", scores: { "airone-essential-no-6": 3 } },
+      { label: "Light and airy", sub: "Coastal and relaxed", scores: { "airone-essential-no-1": 3 } },
     ],
   },
   {
@@ -480,7 +514,7 @@ export function quizResult(answers: QuizOption[]): { scent: DraftScent; size: Si
   const large = answers.filter((x) => x.system === "large").length > answers.filter((x) => x.system === "small").length;
   const size: Size = large ? "16oz" : "8oz";
   return {
-    scent: ALL_SCENTS.find((b) => scentId(b) === best) ?? SIGNATURE[0],
+    scent: ALL_SCENTS.find((b) => scentId(b) === best) ?? BOUTIQUE[0],
     size,
     systems: SYSTEMS.filter((sys) => sys.refill === size),
   };

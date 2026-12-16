@@ -44,8 +44,8 @@ export function Collection() {
           )
         ) : (
           <>
-            <CollectionBlock title="Boutique" line="distinctive fragrances, composed for the room…" scents={BOUTIQUE} cols="lg:grid-cols-4" />
-            <CollectionBlock title="Essentials" line="familiar scents from hotels and hospitality…" scents={ESSENTIALS} cols="lg:grid-cols-4" />
+            <CollectionBlock title="Boutique" line="distinctive fragrances, composed for the room…" scents={BOUTIQUE} cols="lg:grid-cols-3" />
+            <CollectionBlock title="Essentials" line="familiar scents from hotels and hospitality…" scents={ESSENTIALS} cols="lg:grid-cols-3" />
           </>
         )}
       </main>
@@ -66,7 +66,7 @@ function CollectionBlock({ title, line, scents, cols }: { title: string; line: s
 
 function ScentGrid({ scents, cols = "lg:grid-cols-3" }: { scents: DraftScent[]; cols?: string }) {
   return (
-    <div className={`lab-grid mt-8 grid grid-cols-1 sm:grid-cols-2 ${cols}`}>
+    <div className={`lab-grid mt-8 grid grid-cols-2 ${cols}`}>
       {scents.map((s) => (
         <ScentTile key={scentId(s)} scent={s} withButton />
       ))}

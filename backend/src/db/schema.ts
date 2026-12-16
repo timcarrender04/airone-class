@@ -96,6 +96,8 @@ export const fragrances = pgTable(
     status: fragranceStatus("status").notNull().default("draft"),
     /** Supplier or perfumer reference. Never returned by public routes. */
     internalRef: text("internal_ref"),
+    /** Hotel or fragrance the Essential follows. Admin only; boutique stays empty. */
+    inspiredBy: text("inspired_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("fragrances_collection_number").on(t.collectionId, t.number)],
@@ -171,6 +173,65 @@ export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
 });
+
+/* ---------- Diffusers, counted in units ---------- */
+
+export const deviceMovementReason = pgEnum("device_movement_reason", [
+  "receive",
+  "sale",
+  "adjustment",
+  "reservation",
+  "release",
+  "return",
+]);
+
+export const devices = pgTable(
+  "devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    /** Cached sum of device_movements.delta. Only the device service writes it. */
+    onHand: integer("on_hand").notNull().default(0),
+    /** Units promised to unpaid checkouts. */
+    reserved: integer("reserved").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("devices_reserved_nonnegative", sql`${t.reserved} >= 0`), check("devices_price_nonnegative", sql`${t.priceCents} >= 0`)],
+);
+
+/** Append-only. Rows are never updated or deleted. */
+export const deviceMovements = pgTable(
+  "device_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceId: uuid("device_id").notNull().references(() => devices.id),
+    reason: deviceMovementReason("reason").notNull(),
+    delta: integer("delta").notNull().default(0),
+    reservedDelta: integer("reserved_delta").notNull().default(0),
+    orderId: uuid("order_id").references(() => orders.id),
+    note: text("note"),
+    actorId: text("actor_id").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("device_movements_device_created").on(t.deviceId, t.createdAt)],
+);
+
+export const orderDevices = pgTable(
+  "order_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+    deviceId: uuid("device_id").notNull().references(() => devices.id),
+    description: text("description").notNull(),
+    quantity: integer("quantity").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    /** Units already put back in stock after a refund. Never above quantity. */
+    restockedQuantity: integer("restocked_quantity").notNull().default(0),
+  },
+  (t) => [check("order_devices_quantity_positive", sql`${t.quantity} > 0`)],
+);
 
 /* ---------- Orders ---------- */
 
@@ -357,8 +418,16 @@ export const oilPoolsRelations = relations(oilPools, ({ one }) => ({
 }));
 export const ordersRelations = relations(orders, ({ many }) => ({
   items: many(orderItems),
+  devices: many(orderDevices),
   events: many(orderEvents),
   refunds: many(orderRefunds),
+}));
+export const devicesRelations = relations(devices, ({ many }) => ({
+  movements: many(deviceMovements),
+}));
+export const orderDevicesRelations = relations(orderDevices, ({ one }) => ({
+  order: one(orders, { fields: [orderDevices.orderId], references: [orders.id] }),
+  device: one(devices, { fields: [orderDevices.deviceId], references: [devices.id] }),
 }));
 export const orderEventsRelations = relations(orderEvents, ({ one }) => ({
   order: one(orders, { fields: [orderEvents.orderId], references: [orders.id] }),

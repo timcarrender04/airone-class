@@ -149,6 +149,7 @@ function ItemsPanel({ order }: { order: OrderDetail }) {
             <tr key={i.id}>
               <td>
                 {i.description}
+                {i.internalRef && <span className="ml-2 text-[12px] text-smoke">{i.internalRef}</span>}
                 {i.restockedQuantity > 0 && (
                   <span className="ml-2">
                     <Badge>{i.restockedQuantity} returned to stock</Badge>
@@ -418,9 +419,12 @@ function RefundDialog({ order, onClose, onDone }: { order: OrderDetail; onClose:
       </TextField>
       <div>
         <p className="mb-1 text-[12px] font-medium">Bottles coming back unopened</p>
-        <p className="mb-3 text-[11px] text-smoke">Their oil goes back into stock. Leave at 0 if nothing is returned.</p>
+        <p className="mb-3 text-[11px] text-smoke">
+          Their oil goes back into stock. Leave at 0 if nothing is returned.
+          {order.items.some((i) => !i.poolId) ? " Diffusers come back into stock when the refund is for the full amount." : ""}
+        </p>
         <div className="flex flex-col gap-2">
-          {order.items.map((i) => {
+          {order.items.filter((i) => i.poolId).map((i) => {
             const max = i.quantity - i.restockedQuantity;
             return (
               <div key={i.id} className="flex items-center justify-between gap-3">

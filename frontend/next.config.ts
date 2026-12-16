@@ -9,6 +9,8 @@ loadEnvConfig(path.join(process.cwd(), ".."));
 const nextConfig: NextConfig = {
   // Public Cloudflare Tunnel hostname; without this the dev server blocks its HMR and asset requests.
   allowedDevOrigins: ["airone.demodev.dev", "127.0.0.1"],
+  // The optimizer's default attachment disposition keeps some phone browsers from painting the image.
+  images: { contentDispositionType: "inline" },
   // Auth stays on the storefront origin. The browser sends the session cookie here,
   // and Next forwards /api/auth/* to the API (API_URL).
   async rewrites() {

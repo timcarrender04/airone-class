@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/client.js";
-import { collections, fragrances, variants } from "../db/schema.js";
+import { collections, devices, fragrances, variants } from "../db/schema.js";
 import { getFillLossPct } from "../inventory/service.js";
 import { sellableUnits } from "../inventory/maths.js";
 import { CADENCE_DAYS, subscriptionPriceCents } from "../subscriptions/pricing.js";
@@ -52,12 +52,17 @@ function present(f: FragranceRow, fillLossPct: number) {
 export function catalogRoutes(db: Db) {
   return async (app: FastifyInstance) => {
     app.get("/catalog", async () => {
-      const [cols, rows, fillLossPct] = await Promise.all([
+      const [cols, rows, fillLossPct, machines] = await Promise.all([
         db.select().from(collections).orderBy(asc(collections.sortOrder)),
         loadActive(db),
         getFillLossPct(db),
+        db.select().from(devices).orderBy(asc(devices.name)),
       ]);
       return {
+        devices: machines.map((device) => {
+          const sellable = device.onHand - device.reserved;
+          return { slug: device.slug, name: device.name, priceCents: device.priceCents, sellable, inStock: sellable > 0 };
+        }),
         collections: cols.map((c) => ({
           slug: c.slug,
           name: c.name,

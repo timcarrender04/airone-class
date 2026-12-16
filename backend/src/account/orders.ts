@@ -9,7 +9,7 @@ type OrderRow = typeof orders.$inferSelect;
 type ItemRow = { description: string; quantity: number; unitPriceCents: number };
 
 /** What the customer may see. Oil volumes, pool ids and payment ids stay off. */
-function present(order: OrderRow & { items: ItemRow[] }) {
+function present(order: OrderRow & { items: ItemRow[]; devices: ItemRow[] }) {
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -24,7 +24,7 @@ function present(order: OrderRow & { items: ItemRow[] }) {
     name: order.customerName,
     shippingAddress: order.shippingAddress,
     trackingUrl: trackingUrl(order),
-    items: order.items.map((item) => ({
+    items: [...order.items, ...order.devices].map((item) => ({
       description: item.description,
       quantity: item.quantity,
       unitPriceCents: item.unitPriceCents,
@@ -43,7 +43,7 @@ export function accountOrderRoutes(db: Db, auth: Auth) {
           inArray(orders.status, ["paid", "refunded"]),
           or(eq(orders.userId, req.account!.id), sql`lower(${orders.email}) = ${email}`),
         ),
-        with: { items: true },
+        with: { items: true, devices: true },
         orderBy: [desc(orders.paidAt), desc(orders.createdAt)],
       });
       return { orders: rows.map(present) };

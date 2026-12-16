@@ -8,7 +8,7 @@ Custom e-commerce platform for a fragrance company. Scope and intent: `Airone-Pr
 - `brand/` — tokens, theme CSS and logos pulled from the live site. Source of truth for design.
 - `frontend/` — storefront, Next.js 16 + HeroUI v3 + Tailwind 4, "Lab" apothecary design. Everything lives in
   the `app/(store)/` route group: `/`, `/fragrances` (search via `?q=`), `/fragrances/airone-no-1`
-  (the old site's slugs; the Signature line, Aironé No. 1–4), `/sign-in`, `/sign-up`; components in `app/(store)/_parts/`. Data is still the static
+  (Boutique No. 1–5 at `airone-no-N`, Essential No. 1–6 at `airone-essential-no-N`; content from `QAQC/Airone master guide.pdf`), `/sign-in`, `/sign-up`; components in `app/(store)/_parts/`. Data is still the static
   `_parts/catalog.ts`; the bag is in memory (`_parts/shop.tsx`); checkout and auth are not connected.
   The site is `noindex` until launch (`app/layout.tsx`).
 - `admin/` — owner/staff operations app, Next.js 16 + HeroUI v3: dashboard, orders & fulfilment, subscriptions,
@@ -34,7 +34,7 @@ on `NODE_PATH`; not a project dependency).
 ```
 docker compose up -d        # from repo root: start Postgres
 npm run db:migrate
-npm run db:seed             # 9 fragrances, 5,000 mL per pool, owner login from .env
+npm run db:seed             # 11 fragrances (5 Boutique, 6 Essentials), 5,000 mL per pool, owner login from .env
 npm run dev                 # API on http://localhost:4000
 npm test                    # needs Postgres running; uses airone_test only
 npm run typecheck
@@ -84,6 +84,10 @@ and not localhost. The image has no `tsx`: seed and Stripe sync run in the API c
 - Stripe only gives the shipping address on the checkout session, never on renewal invoices;
   it is stored on the subscription.
 - Public routes must never return `internalRef` or raw oil volumes.
+- `internalRef` is the supplier's name for the oil ("Cabana · Maxair"). A pool counts one physical oil, so
+  the seed refuses to give a number a different oil, or retire it, while its pool has stock, orders or
+  subscriptions (`relabelConflicts` in `backend/src/db/seed-data.ts`). Outside production it is allowed,
+  because dev stock is placeholder.
 - Fulfilment and refunds go through `backend/src/orders/service.ts`, which writes the `order_events`
   timeline. Refunds are idempotent on the Stripe refund id (`order_refunds`); returned bottles go back to
   stock only through `returnOilForOrder` (a `return` ledger row), never from the webhook.

@@ -30,6 +30,8 @@ export type BagLine = {
   tone?: string;
   image?: string;
   note?: string;
+  /** Diffuser slug (`essential`, `studio`, `home`, `estate`) when kind is system. */
+  systemId?: string;
 };
 
 function scentLineId(scentKey: string, size: Size, cadence: Cadence | null) {
@@ -95,6 +97,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         unitCents: system.priceCents,
         cadence: null,
         image: system.image,
+        systemId: system.id,
       }),
     [add],
   );

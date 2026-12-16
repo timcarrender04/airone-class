@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cancelPendingOrder, releaseStaleOrders } from "../src/checkout/routes.js";
-import { oilMovements, oilPools, orders } from "../src/db/schema.js";
+import { devices, oilMovements, oilPools, orders } from "../src/db/schema.js";
 import { OWNER, setup, type Ctx } from "./helpers.js";
 
 let ctx: Ctx;
@@ -20,19 +20,36 @@ const checkout = (items: { variantId: string; quantity: number }[]) =>
   ctx.app.inject({ method: "POST", url: "/checkout", payload: { items } });
 
 describe("catalog", () => {
-  it("lists ten fragrances in two collections", async () => {
+  it("lists eleven fragrances in two collections", async () => {
     const body = (await ctx.app.inject({ url: "/catalog" })).json();
-    expect(body.collections.map((c: any) => [c.name, c.fragrances.length])).toEqual([["Boutique", 6], ["Essentials", 4]]);
+    expect(body.collections.map((c: any) => [c.name, c.fragrances.length])).toEqual([["Boutique", 5], ["Essentials", 6]]);
   });
 
   it("shows sellable counts per size and hides internal data", async () => {
     const f = await fragrance("boutique-no-01");
     expect(f.label).toBe("Boutique No. 01");
     expect(f.name).toBeNull();
-    expect(f.mood).toBe("Warm, inviting and sophisticated.");
+    expect(f.mood).toBe("Fresh bergamot meets rich mahogany and soft musk in a beautifully balanced composition.");
     expect(f.notes).toEqual({ top: ["Bergamot"], middle: ["Mahogany"], base: ["Soft musk"] });
     expect(f.variants.map((v: any) => [v.size, v.priceCents, v.sellable])).toEqual([["8 oz", 7900, 20], ["16 oz", 12000, 10]]);
-    expect(JSON.stringify(f)).not.toMatch(/internalRef|onHandMl|reservedMl|Mesa Verde/);
+    expect(JSON.stringify(f)).not.toMatch(/internalRef|onHandMl|reservedMl|Mesa Verde|Fermin/);
+  });
+
+  it("names each essential for the master guide", async () => {
+    expect((await poolFor("Essentials No. 01")).inspiredBy).toBe("The Ritz-Carlton");
+    expect((await poolFor("Essentials No. 02")).inspiredBy).toBe("Westin Hotels");
+    expect((await inventory()).pools.filter((p: { label: string; status: string }) => p.status === "active" && p.label.startsWith("Boutique"))).toHaveLength(5);
+    expect((await inventory()).devices.map((d: { slug: string; onHand: number }) => [d.slug, d.onHand])).toEqual([
+      ["essential", 0],
+      ["estate", 0],
+      ["home", 0],
+      ["studio", 0],
+    ]);
+  });
+
+  it("keeps supplier names out of the public catalog", async () => {
+    const body = (await ctx.app.inject({ url: "/catalog" })).body;
+    expect(body).not.toMatch(/internalRef|Maxair|Fermin|Cabana|Chandelier|Sanders/);
   });
 
   it("404s an unknown fragrance", async () => {
@@ -134,6 +151,30 @@ describe("checkout → payment → oil deduction", () => {
         .where(eq(oilMovements.poolId, pool.id));
       expect([pool.onHandMl, pool.reservedMl]).toEqual([sum!.onHand, sum!.reserved]);
     }
+  });
+});
+
+describe("diffuser stock", () => {
+  it("holds a unit at checkout and takes it off the shelf when paid", async () => {
+    const received = await ctx.app.inject({
+      method: "POST",
+      url: `/admin/inventory/devices/${(await ctx.db.select().from(devices).where(eq(devices.slug, "home")))[0]!.id}/adjust`,
+      headers: { cookie },
+      payload: { delta: 2, reason: "receive", note: "Two Home units on the shelf" },
+    });
+    expect(received.statusCode).toBe(200);
+
+    const started = await ctx.app.inject({ method: "POST", url: "/checkout", payload: { devices: [{ slug: "home", quantity: 1 }] } });
+    expect(started.statusCode).toBe(200);
+    const orderId = started.json().orderId as string;
+    expect(ctx.sessions.at(-1)?.lines).toEqual([{ name: "Aironé Home", unitAmountCents: 24900, quantity: 1 }]);
+    expect((await ctx.db.select().from(devices).where(eq(devices.slug, "home")))[0]).toMatchObject({ onHand: 2, reserved: 1 });
+
+    expect((await ctx.completed("evt_device_paid", orderId, { amount_total: 24900 })).json().result).toBe("paid");
+    expect((await ctx.db.select().from(devices).where(eq(devices.slug, "home")))[0]).toMatchObject({ onHand: 1, reserved: 0 });
+
+    const refused = await ctx.app.inject({ method: "POST", url: "/checkout", payload: { devices: [{ slug: "studio", quantity: 1 }] } });
+    expect(refused.statusCode).toBe(409);
   });
 });
 

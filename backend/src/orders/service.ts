@@ -3,6 +3,7 @@ import type { PaymentGateway } from "../checkout/gateway.js";
 import type { Db, Tx } from "../db/client.js";
 import { orderEvents, orderItems, orderRefunds, orders } from "../db/schema.js";
 import { enqueueOrderEmail } from "../email/orders.js";
+import { restockDevices } from "../inventory/devices.js";
 import { returnOilForOrder } from "../inventory/service.js";
 
 type Order = typeof orders.$inferSelect;
@@ -202,6 +203,7 @@ export async function refundOrder(db: Db, gateway: PaymentGateway, orderId: stri
     // Checked above; a concurrent restock could still make this throw, which rolls the
     // transaction back. The refund itself is then recorded by its webhook echo.
     const returned = await returnOilForOrder(tx, orderId, input.restock, actorId, `Returned with refund ${refund.id}`);
+    await restockDevices(tx, orderId);
     if (returned.length > 0) {
       const ml = returned.reduce((sum, r) => sum + r.ml, 0);
       await addEvent(tx, {

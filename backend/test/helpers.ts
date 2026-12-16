@@ -24,8 +24,8 @@ export async function setup() {
   const { db, pool } = createDb(env.DATABASE_URL);
   await runMigrations(db);
   await db.execute(sql`
-    truncate table outbound_emails, stripe_events, oil_movements, order_items, orders, subscriptions, oil_pools, variants, fragrances,
-      collections, settings, verification, account, session, "user" restart identity cascade
+    truncate table outbound_emails, stripe_events, device_movements, oil_movements, order_devices, order_items, orders, subscriptions, oil_pools, variants, fragrances,
+      collections, devices, settings, verification, account, session, "user" restart identity cascade
   `);
 
   const auth = createAuth(db, env);

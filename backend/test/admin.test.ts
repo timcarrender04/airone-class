@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ensureStaffUser } from "../src/db/seed-data.js";
-import { oilMovements } from "../src/db/schema.js";
+import { ensureStaffUser, relabelConflicts, seedCatalog } from "../src/db/seed-data.js";
+import { fragrances, oilMovements } from "../src/db/schema.js";
 import { reorderPlan } from "../src/inventory/maths.js";
 import { OWNER, setup, type Ctx } from "./helpers.js";
 
@@ -49,6 +49,11 @@ describe("fulfilment", () => {
     const queue = (await get(staff, "/admin/orders?fulfillment=open")).json();
     expect(queue.orders.map((o: any) => o.id)).toContain(id);
     expect((await order(id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("tells whoever packs the supplier's name for the oil", async () => {
+    expect((await order(id)).items).toMatchObject([{ description: "Boutique No. 02 · 8 oz", internalRef: "Big Sur · Fermin" }]);
+    expect((await poolFor("Essentials No. 05")).internalRef).toBe("24K Magic · Maxair");
   });
 
   it("packs, refuses to ship UPS without a valid tracking number, then ships", async () => {
@@ -293,5 +298,37 @@ describe("dashboard", () => {
     expect(d.shipping.oldestPaidAt).toBeTruthy();
     expect(Array.isArray(d.belowReorderPoint)).toBe(true);
     expect(d.subscriptions).toHaveProperty("pausedSubscribers", 0);
+  });
+});
+
+describe("catalog seed guard", () => {
+  const refOf = async (slug: string) => (await ctx.db.select().from(fragrances).where(eq(fragrances.slug, slug)))[0]!.internalRef;
+
+  it("finds nothing to stop when no number switches oils", async () => {
+    expect(await relabelConflicts(ctx.db)).toEqual([]);
+    await seedCatalog(ctx.db); // the same oil with the supplier added is not a switch
+  });
+
+  it("writes nothing when a number holding stock would switch to a different oil", async () => {
+    await ctx.db.update(fragrances).set({ internalRef: "Hilton" }).where(eq(fragrances.slug, "essentials-no-01"));
+    await ctx.db.update(fragrances).set({ mood: "Old copy." }).where(eq(fragrances.slug, "boutique-no-01"));
+    expect(await relabelConflicts(ctx.db)).toEqual([expect.stringMatching(/^essentials-no-01 would change from "Hilton" to "Cabana · Maxair"/)]);
+    await expect(seedCatalog(ctx.db)).rejects.toThrow(/essentials-no-01/);
+    expect(await refOf("essentials-no-01")).toBe("Hilton");
+    expect((await ctx.db.select().from(fragrances).where(eq(fragrances.slug, "boutique-no-01")))[0]!.mood).toBe("Old copy.");
+  });
+
+  it("relabels when told the stock is placeholder", async () => {
+    await seedCatalog(ctx.db, { allowRelabelWithStock: true });
+    expect(await refOf("essentials-no-01")).toBe("Cabana · Maxair");
+  });
+
+  it("refuses to retire a number that holds stock", async () => {
+    const [boutique] = await ctx.db.select().from(fragrances).where(eq(fragrances.slug, "boutique-no-05"));
+    // Stand-in for a number dropped from the line-up: move No. 05 out to No. 09.
+    await ctx.db.update(fragrances).set({ number: 9 }).where(eq(fragrances.id, boutique!.id));
+    expect(await relabelConflicts(ctx.db)).toEqual([expect.stringMatching(/^boutique-no-05 would be retired/)]);
+    await expect(seedCatalog(ctx.db)).rejects.toThrow(/would be retired/);
+    await ctx.db.update(fragrances).set({ number: 5 }).where(eq(fragrances.id, boutique!.id));
   });
 });

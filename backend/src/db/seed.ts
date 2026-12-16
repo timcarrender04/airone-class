@@ -10,7 +10,10 @@ if (!env.OWNER_EMAIL || !env.OWNER_PASSWORD) {
 const { db, pool } = createDb(env.DATABASE_URL);
 const auth = createAuth(db, env);
 
-await seedCatalog(db);
+// Dev stock is placeholder, so numbers may switch oils freely. In production the seed stops,
+// writing nothing, if a number that switches oils already holds stock, orders or subscriptions.
+const withStock = env.NODE_ENV !== "production";
+await seedCatalog(db, { allowRelabelWithStock: withStock });
 const owner = await ensureStaffUser(db, auth, {
   email: env.OWNER_EMAIL,
   password: env.OWNER_PASSWORD,
@@ -19,7 +22,6 @@ const owner = await ensureStaffUser(db, auth, {
 });
 // The opening balance is placeholder stock. The ledger is append-only, so production
 // starts empty and real oil is received through the admin.
-const withStock = env.NODE_ENV !== "production";
 if (withStock) await seedOpeningBalances(db, owner.id);
 await pool.end();
 console.log(`Seeded catalog${withStock ? ", opening balances" : ""} and owner ${owner.email}.`);

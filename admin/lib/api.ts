@@ -64,7 +64,7 @@ export type OrderItem = {
   unitPriceCents: number;
   mlConsumed: number;
   restockedQuantity: number;
-  poolId: string;
+  poolId?: string;
 };
 
 export type Order = {
@@ -114,7 +114,9 @@ export type Movement = {
   createdAt: string;
 };
 
-export type OrderDetail = Order & {
+export type OrderDetail = Omit<Order, "items"> & {
+  /** Each item with the supplier's name for its oil. */
+  items: (OrderItem & { internalRef: string | null })[];
   refundableCents: number;
   customerKey: string | null;
   account: { id: string; email: string; name: string } | null;
@@ -152,6 +154,7 @@ export type Pool = {
   label: string;
   name: string | null;
   internalRef: string | null;
+  inspiredBy: string | null;
   status: "draft" | "active" | "retired";
   onHandMl: number;
   reservedMl: number;
@@ -169,6 +172,16 @@ export type Pool = {
     belowReorderPoint: boolean;
     suggestedOrderMl: number;
   };
+};
+
+export type DeviceStock = {
+  deviceId: string;
+  slug: string;
+  name: string;
+  priceCents: number;
+  onHand: number;
+  reserved: number;
+  available: number;
 };
 
 export type Customer = {

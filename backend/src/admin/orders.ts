@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireOwner } from "../auth/auth.js";
 import type { PaymentGateway } from "../checkout/gateway.js";
 import type { Db } from "../db/client.js";
-import { oilMovements, orderEvents, orderRefunds, orders, subscriptions, user } from "../db/schema.js";
+import { fragrances, oilMovements, orderEvents, orderRefunds, orders, subscriptions, user, variants } from "../db/schema.js";
 import { deliverPendingEmails } from "../email/orders.js";
 import type { Mailer } from "../email/mailer.js";
 import { addOrderNote, refundOrder, setFulfillment, trackingUrl } from "../orders/service.js";
@@ -80,9 +80,17 @@ export function adminOrderRoutes(db: Db, gateway: PaymentGateway | null, mailer:
 
     app.get<{ Params: { id: string } }>("/admin/orders/:id", async (req, reply) => {
       if (!isUuid(req.params.id)) return reply.code(404).send({ error: "Order not found" });
-      const order = await db.query.orders.findFirst({ where: eq(orders.id, req.params.id), with: { items: true } });
+      const order = await db.query.orders.findFirst({ where: eq(orders.id, req.params.id), with: { items: true, devices: true } });
       if (!order) return reply.code(404).send({ error: "Order not found" });
-      const [events, refunds, movements, account, subscription] = await Promise.all([
+      const [refRows, events, refunds, movements, account, subscription] = await Promise.all([
+        // The supplier's name for each oil, so whoever packs knows which one to pour. Admin only.
+        order.items.length > 0
+          ? db
+              .select({ variantId: variants.id, internalRef: fragrances.internalRef })
+              .from(variants)
+              .innerJoin(fragrances, eq(fragrances.id, variants.fragranceId))
+              .where(inArray(variants.id, order.items.map((i) => i.variantId)))
+          : [],
         db
           .select({
             id: orderEvents.id,
@@ -109,8 +117,13 @@ export function adminOrderRoutes(db: Db, gateway: PaymentGateway | null, mailer:
               .then((r) => r[0] ?? null)
           : null,
       ]);
+      const refByVariant = new Map(refRows.map((r) => [r.variantId, r.internalRef]));
       return {
         ...withTracking(order),
+        items: [
+          ...order.items.map((i) => ({ ...i, internalRef: refByVariant.get(i.variantId) ?? null })),
+          ...order.devices.map((i) => ({ ...i, internalRef: null, mlConsumed: 0 })),
+        ],
         refundableCents: order.status === "paid" ? Math.max((order.totalCents ?? 0) - order.refundedCents, 0) : 0,
         customerKey: order.email?.toLowerCase() ?? null,
         account,

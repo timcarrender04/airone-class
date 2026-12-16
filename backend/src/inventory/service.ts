@@ -1,6 +1,7 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/client.js";
 import { oilMovements, oilPools, orderItems, settings, subscriptions } from "../db/schema.js";
+import { commitDeviceSale, releaseDevices } from "./devices.js";
 import { fromTenths, toTenths } from "./maths.js";
 
 export const DEFAULT_FILL_LOSS_PCT = 2;
@@ -92,10 +93,13 @@ async function orderLines(tx: Tx, orderId: string) {
 /** Give back oil held for a checkout that was abandoned or failed. */
 export async function releaseReservation(tx: Tx, orderId: string) {
   const totals = totalsByPool(await orderLines(tx, orderId));
-  await lockPools(tx, [...totals.keys()]);
-  for (const [poolId, tenths] of totals) {
-    await applyMovement(tx, { poolId, reason: "release", reservedDeltaTenths: -tenths, orderId });
+  if (totals.size > 0) {
+    await lockPools(tx, [...totals.keys()]);
+    for (const [poolId, tenths] of totals) {
+      await applyMovement(tx, { poolId, reason: "release", reservedDeltaTenths: -tenths, orderId });
+    }
   }
+  await releaseDevices(tx, orderId);
 }
 
 /**
@@ -104,16 +108,19 @@ export async function releaseReservation(tx: Tx, orderId: string) {
  */
 export async function commitSale(tx: Tx, orderId: string, hadReservation: boolean) {
   const totals = totalsByPool(await orderLines(tx, orderId));
-  await lockPools(tx, [...totals.keys()]);
-  for (const [poolId, tenths] of totals) {
-    await applyMovement(tx, {
-      poolId,
-      reason: "sale",
-      deltaTenths: -tenths,
-      reservedDeltaTenths: hadReservation ? -tenths : 0,
-      orderId,
-    });
+  if (totals.size > 0) {
+    await lockPools(tx, [...totals.keys()]);
+    for (const [poolId, tenths] of totals) {
+      await applyMovement(tx, {
+        poolId,
+        reason: "sale",
+        deltaTenths: -tenths,
+        reservedDeltaTenths: hadReservation ? -tenths : 0,
+        orderId,
+      });
+    }
   }
+  await commitDeviceSale(tx, orderId, hadReservation);
 }
 
 /** Manual stock change from the admin: receiving oil, or correcting a count. */

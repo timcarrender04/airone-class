@@ -29,7 +29,7 @@ The API is the single backend for the storefront (`frontend/`) and the owner's o
 
 It is responsible for four things:
 
-- **Catalogue.** Two collections (Boutique, Essentials), nine fragrances, each sold as 8 oz and 16 oz, with live stock counts.
+- **Catalogue.** Two collections (Boutique with five fragrances, Essentials with six), eleven fragrances, each sold as 8 oz and 16 oz, with live stock counts.
 - **Oil inventory in millilitres.** Each fragrance has one pool of oil. Every sale, hold and adjustment is written to an append-only ledger.
 - **Payments through Stripe.** One-time purchases and subscriptions use Stripe's hosted Checkout page. Card data never reaches this API.
 - **Admin data.** Orders, inventory, subscriptions and a dashboard for owners and staff.
@@ -643,7 +643,7 @@ Returns `{ "order": { … }, "refundId": "re_…" }`. Stripe then sends `refund.
       "fragranceId": "8cd0b840-5b2b-4a4a-8116-85455b343dba",
       "label": "Boutique No. 01",
       "name": null,
-      "internalRef": null,
+      "internalRef": "Mesa Verde · Fermin",
       "status": "active",
       "onHandMl": 5000,
       "reservedMl": 0,
@@ -672,7 +672,7 @@ Returns `{ "order": { … }, "refundId": "re_…" }`. Stripe then sends `refund.
 
 - `reservedForSubscriptionsMl` is the part of `reservedMl` held for subscribers; the rest is unpaid one-time checkouts.
 - `overCommitted` is `true` when more oil is promised than is on hand. Reorder.
-- `internalRef` (the supplier's reference) appears only in admin responses.
+- `internalRef` (the supplier's name for the oil, then the supplier, e.g. "Cabana · Maxair") appears only in admin responses: on each pool here, and on each item of `GET /admin/orders/:id`.
 
 **Reorder plan** (`src/inventory/maths.ts`, `reorderPlan`), from oil sold in the last 30 days:
 

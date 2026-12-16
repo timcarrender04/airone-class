@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { BOUTIQUE, COVERAGE_POLICY, ESSENTIALS, SYSTEMS, scentId, type DraftScent } from "./catalog";
 import { replaceHomeHash } from "./links";
-import { ScentTile, SystemChart, SystemTile } from "./tiles";
+import { ScentTile, SystemTile } from "./tiles";
 
 type Step = "oils" | "diffusers" | "discovery";
 type Line = "boutique" | "essentials";
@@ -159,7 +159,7 @@ export function Choices() {
                 </div>
                 {chosen && (
                   <div id="oils-scents" className="lab-gutter mx-auto max-w-6xl scroll-mt-28 py-16 md:py-20">
-                    <div className="lab-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="lab-grid grid grid-cols-2 lg:grid-cols-4">
                       {chosen.scents.map((scent) => (
                         <ScentTile key={scentId(scent)} scent={scent} withButton />
                       ))}
@@ -180,9 +180,6 @@ export function Choices() {
                     The square footage and volume on each machine are manufacturer-rated.
                   </p>
                 </aside>
-                <div className="mt-10">
-                  <SystemChart />
-                </div>
                 <div className="lab-grid mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                   {SYSTEMS.map((system) => (
                     <div key={system.id} id={`system-${system.id}`} className="scroll-mt-28 h-full">

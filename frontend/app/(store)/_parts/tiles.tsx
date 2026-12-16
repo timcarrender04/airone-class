@@ -8,7 +8,6 @@ import { Bottle } from "./bottle";
 import {
   PRICE_CENTS,
   COVERAGE_POLICY,
-  SYSTEMS,
   formatCents,
   scentName,
   type Cadence,
@@ -54,16 +53,32 @@ export function BottleFrame({
 }) {
   const notes = scent.notes.split("·").map((note) => note.trim()).filter(Boolean);
   const [leftNote, ...rightNotes] = notes;
+  // A 3:4 still at full column width runs past a phone turned sideways and past a short window.
+  // Cap the width from the space under the header so the whole photograph stays in frame.
+  const frame = scent.integrated
+    ? stage
+      ? "mx-auto aspect-[3/4] w-full max-w-[min(100%,calc((100svh-11rem)*3/4))]"
+      : "aspect-[3/4]"
+    : stage
+      ? "lab-scent-stage aspect-[4/5] md:aspect-[2/1]"
+      : ratio;
   return (
     <div
-      className={`lab-frame relative overflow-hidden ${stage ? "lab-scent-stage aspect-[4/5] md:aspect-[2/1]" : ratio}`}
+      className={`lab-frame relative overflow-hidden ${frame}`}
       style={{ "--scent-tone": scent.tone } as CSSProperties}
     >
       {scent.still && (
-        <Image src={scent.still} alt="" fill sizes="100vw" className="object-cover" />
+        <Image
+          src={scent.still}
+          alt=""
+          fill
+          sizes={stage ? "(max-width: 640px) 100vw, 640px" : "(min-width: 1024px) 33vw, 50vw"}
+          className="object-cover"
+        />
       )}
-      <div aria-hidden className="lab-scent-wash" style={scent.still ? { opacity: 0.72 } : undefined} />
-      {notes.length > 0 && <div aria-hidden className="lab-scent-notes lab-title">
+      <div aria-hidden className="lab-scent-wash" style={scent.integrated ? { opacity: 0 } : scent.still ? { opacity: 0.3 } : undefined} />
+      {/* Over a photograph the lettering only clutters. The notes are listed under the tile. */}
+      {notes.length > 0 && !scent.still && <div aria-hidden className="lab-scent-notes lab-title">
         {stage ? (
           <>
             {leftNote && <span className="lab-note-left">{leftNote}</span>}
@@ -79,7 +94,7 @@ export function BottleFrame({
           notes.map((note) => <span key={note}>{note}</span>)
         )}
       </div>}
-      {stage ? (
+      {!scent.integrated && (stage ? (
         <div className="absolute top-1/2 left-1/2 z-[1] w-[min(40%,200px)] -translate-x-1/2 -translate-y-1/2 motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out group-hover:scale-[1.03] md:w-[min(22%,260px)]" style={{ aspectRatio: "2 / 3" }}>
           <Bottle scent={scent} fill />
         </div>
@@ -90,7 +105,7 @@ export function BottleFrame({
             <Bottle scent={scent} fill />
           </div>
         </div>
-      )}
+      ))}
       {label && (
         <div className="absolute bottom-3 left-3 z-[2] hidden translate-y-1 opacity-0 transition duration-300 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 sm:block">
           <Label scent={scent} size={size} cadence={cadence} />
@@ -135,8 +150,8 @@ export function ScentTile({ scent, withButton = false }: { scent: DraftScent; wi
           )}
         </div>
       </Link>
-      <div className="mt-auto flex items-center justify-between gap-3 px-4 pt-3 pb-4">
-        <p className="lab-type text-[12px]">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 pt-3 pb-4 sm:px-4">
+        <p className="lab-type shrink-0 text-[12px]">
           {scent.forSale ? `8 oz · ${formatCents(PRICE_CENTS["8oz"])}` : "Coming soon"}
         </p>
         {withButton && scent.forSale && (
@@ -146,77 +161,6 @@ export function ScentTile({ scent, withButton = false }: { scent: DraftScent; wi
         )}
       </div>
     </article>
-  );
-}
-
-const CHART_ROWS: { label: string; cell: (system: DraftSystem) => string }[] = [
-  { label: "Rated coverage", cell: (system) => system.coverage },
-  { label: "Room", cell: (system) => system.room },
-  { label: "Placement", cell: (system) => system.placement },
-  { label: "Power source", cell: (system) => system.power },
-  { label: "Capacity", cell: (system) => system.capacity },
-  { label: "Fragrance direction", cell: (system) => system.direction },
-  { label: "Integrated light", cell: (system) => system.light },
-  { label: "Price", cell: (system) => formatCents(system.priceCents) },
-];
-
-function chartValue(system: DraftSystem, row: (typeof CHART_ROWS)[number]) {
-  return row.cell(system) || "—";
-}
-
-/** A short chart for choosing a machine. Coverage figures are manufacturer-rated. */
-export function SystemChart() {
-  return (
-    <>
-      <div className="grid gap-10 md:hidden">
-        {SYSTEMS.map((system) => (
-          <div key={system.id}>
-            <p className="lab-title text-[15px]">{system.name.replace("Aironé ", "")}</p>
-            <dl className="mt-3">
-              {CHART_ROWS.map((row) => (
-                <div key={row.label} className="grid grid-cols-[9.5rem_1fr] gap-3 border-b border-[var(--lab-rule)] py-2.5">
-                  <dt className="lab-type text-[12px] text-[var(--lab-grey)]">{row.label}</dt>
-                  <dd className="text-[14px] leading-snug">{chartValue(system, row)}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </div>
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[720px] border-collapse text-left">
-          <caption className="sr-only">
-            Essential, Studio, Home, and Estate. Each has its own form, its own way of working, and its own way of sending fragrance into the room.
-          </caption>
-          <thead>
-            <tr className="border-b border-[var(--lab-rule)]">
-              <th scope="col" className="sticky left-0 bg-[var(--lab-ground)] py-3 pr-4">
-                <span className="sr-only">Specification</span>
-              </th>
-              {SYSTEMS.map((system) => (
-                <th key={system.id} scope="col" className="lab-title min-w-44 px-3 py-3 text-[13px] font-normal">
-                  {system.name.replace("Aironé ", "")}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {CHART_ROWS.map((row) => (
-              <tr key={row.label} className="border-b border-[var(--lab-rule)]">
-                <th scope="row" className="lab-type sticky left-0 bg-[var(--lab-ground)] py-3 pr-4 text-left text-[12px] font-normal whitespace-nowrap text-[var(--lab-grey)]">
-                  {row.label}
-                </th>
-                {SYSTEMS.map((system) => (
-                  <td key={system.id} className="min-w-44 px-3 py-3 text-[14px] leading-snug">
-                    {chartValue(system, row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
   );
 }
 

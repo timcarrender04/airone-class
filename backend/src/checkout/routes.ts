@@ -4,9 +4,10 @@ import { z } from "zod";
 import { savedShipping } from "../account/shipping.js";
 import { optionalAccount, type Auth } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
-import { orderItems, orders, user, variants } from "../db/schema.js";
+import { devices, orderDevices, orderItems, orders, user, variants } from "../db/schema.js";
 import type { Env } from "../env.js";
 import { fragranceLabel } from "../catalog/routes.js";
+import { InsufficientDevicesError, lockDevices, reserveDevices } from "../inventory/devices.js";
 import { mlForLine } from "../inventory/maths.js";
 import { getFillLossPct, InsufficientOilError, lockPools, releaseReservation, reserveForOrder } from "../inventory/service.js";
 import type { PaymentGateway } from "./gateway.js";
@@ -14,13 +15,13 @@ import type { PaymentGateway } from "./gateway.js";
 /** Stripe's minimum session lifetime is 30 minutes; oil is held for that long. */
 export const CHECKOUT_HOLD_MINUTES = 31;
 
-const body = z.object({
-  items: z
-    .array(z.object({ variantId: z.string().uuid(), quantity: z.number().int().min(1).max(24) }))
-    .min(1)
-    .max(20),
-  email: z.string().email().optional(),
-});
+const body = z
+  .object({
+    items: z.array(z.object({ variantId: z.string().uuid(), quantity: z.number().int().min(1).max(24) })).max(20).default([]),
+    devices: z.array(z.object({ slug: z.string().trim().min(1).max(40), quantity: z.number().int().min(1).max(24) })).max(8).default([]),
+    email: z.string().email().optional(),
+  })
+  .refine((value) => value.items.length + value.devices.length > 0, { message: "Nothing to buy" });
 
 export async function cancelPendingOrder(db: Db, orderId: string) {
   await db.transaction(async (tx) => {
@@ -53,13 +54,22 @@ export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null,
       // Merge duplicate variants so quantities add up.
       const wanted = new Map<string, number>();
       for (const item of parsed.data.items) wanted.set(item.variantId, (wanted.get(item.variantId) ?? 0) + item.quantity);
+      const wantedDevices = new Map<string, number>();
+      for (const item of parsed.data.devices) wantedDevices.set(item.slug, (wantedDevices.get(item.slug) ?? 0) + item.quantity);
 
-      const rows = await db.query.variants.findMany({
-        where: inArray(variants.id, [...wanted.keys()]),
-        with: { fragrance: { with: { collection: true, pool: true } } },
-      });
+      const rows = wanted.size
+        ? await db.query.variants.findMany({
+            where: inArray(variants.id, [...wanted.keys()]),
+            with: { fragrance: { with: { collection: true, pool: true } } },
+          })
+        : [];
       const sellableRows = rows.filter((v) => v.active && v.fragrance.status === "active" && v.fragrance.pool);
       if (sellableRows.length !== wanted.size) return reply.code(404).send({ error: "One or more items are not available" });
+
+      const deviceRows = wantedDevices.size
+        ? await db.select().from(devices).where(inArray(devices.slug, [...wantedDevices.keys()]))
+        : [];
+      if (deviceRows.length !== wantedDevices.size) return reply.code(404).send({ error: "One or more diffusers are not available" });
 
       const fillLossPct = await getFillLossPct(db);
       const lines = sellableRows.map((v) => {
@@ -73,12 +83,21 @@ export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null,
           mlConsumed: mlForLine(v.volumeMl, quantity, fillLossPct),
         };
       });
-      const subtotalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
+      const machineLines = deviceRows.map((device) => ({
+        deviceId: device.id,
+        description: device.name,
+        quantity: wantedDevices.get(device.slug)!,
+        unitPriceCents: device.priceCents,
+      }));
+      const subtotalCents =
+        lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0) +
+        machineLines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
 
       let orderId: string;
       try {
         orderId = await db.transaction(async (tx) => {
-          await lockPools(tx, [...new Set(lines.map((l) => l.poolId))]);
+          if (lines.length > 0) await lockPools(tx, [...new Set(lines.map((l) => l.poolId))]);
+          if (machineLines.length > 0) await lockDevices(tx, machineLines.map((l) => l.deviceId));
           const [order] = await tx
             .insert(orders)
             .values({
@@ -88,12 +107,18 @@ export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null,
               subtotalCents,
             })
             .returning({ id: orders.id });
-          await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
-          await reserveForOrder(tx, order!.id, lines);
+          if (lines.length > 0) {
+            await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: order!.id })));
+            await reserveForOrder(tx, order!.id, lines);
+          }
+          if (machineLines.length > 0) {
+            await tx.insert(orderDevices).values(machineLines.map((l) => ({ ...l, orderId: order!.id })));
+            await reserveDevices(tx, order!.id, machineLines);
+          }
           return order!.id;
         });
       } catch (err) {
-        if (err instanceof InsufficientOilError) {
+        if (err instanceof InsufficientOilError || err instanceof InsufficientDevicesError) {
           return reply.code(409).send({ error: "Not enough stock for one or more items", code: "insufficient_stock" });
         }
         throw err;
@@ -108,7 +133,10 @@ export function checkoutRoutes(db: Db, env: Env, gateway: PaymentGateway | null,
         }
         const session = await gateway.createCheckoutSession({
           orderId,
-          lines: lines.map((l) => ({ name: l.description, unitAmountCents: l.unitPriceCents, quantity: l.quantity })),
+          lines: [
+            ...lines.map((l) => ({ name: l.description, unitAmountCents: l.unitPriceCents, quantity: l.quantity })),
+            ...machineLines.map((l) => ({ name: l.description, unitAmountCents: l.unitPriceCents, quantity: l.quantity })),
+          ],
           currency: "usd",
           email: parsed.data.email ?? buyer?.email,
           customerId: shipping ? customerId : undefined,

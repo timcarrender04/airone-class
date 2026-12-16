@@ -5,6 +5,7 @@ import type { Db, Tx } from "../db/client.js";
 import { orders, stripeEvents, user } from "../db/schema.js";
 import { deliverPendingEmails, enqueueOrderEmail } from "../email/orders.js";
 import type { Mailer } from "../email/mailer.js";
+import { restockDevices } from "../inventory/devices.js";
 import { commitSale, releaseReservation } from "../inventory/service.js";
 import { recordRefund } from "../orders/service.js";
 import {
@@ -108,6 +109,7 @@ async function handleRefundEvent(tx: Tx, refund: Stripe.Refund) {
     note: refund.reason ? `Stripe reason: ${refund.reason}` : null,
     source: "stripe",
   });
+  if (recorded) await restockDevices(tx, orderId);
   return recorded ? ("refund_recorded" as const) : ("refund_already_recorded" as const);
 }
 

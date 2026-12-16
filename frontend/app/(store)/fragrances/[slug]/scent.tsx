@@ -90,12 +90,12 @@ export function ScentPage({ scent }: { scent: DraftScent }) {
     <>
       <Header />
       <main>
-        <div className="lab-gutter mx-auto max-w-6xl pt-6">
-          <nav aria-label="Breadcrumb" className="lab-type text-[12px] text-[var(--lab-grey)]">
+        <div className="mx-auto max-w-6xl pt-6">
+          <nav aria-label="Breadcrumb" className="lab-gutter lab-type text-[12px] text-[var(--lab-grey)]">
             <Link href="/" className="hover:underline" onClick={goHome}>home</Link> / <Link href={FRAGRANCES} className="hover:underline">fragrances</Link> /{" "}
             <span>{scent.collection.toLowerCase()}</span>
           </nav>
-          <div className="mt-6">
+          <div className="mt-4 sm:lab-gutter sm:mt-6">
             <BottleFrame scent={scent} stage label={false} />
           </div>
         </div>
